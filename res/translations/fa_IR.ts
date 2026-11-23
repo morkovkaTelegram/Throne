@@ -4,10 +4,6 @@
 <context>
     <name>CommandPalette</name>
     <message>
-        <source>Settings in Advanced mode</source>
-        <translation>تنظیمات حالت پیشرفته</translation>
-    </message>
-    <message>
         <source>Settings</source>
         <translation>تنظیمات</translation>
     </message>
@@ -482,8 +478,8 @@
         <translation>نشانی سرورهای پروکسی را هم حل می‌کند</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>افزودن</translation>
+        <source>Add server</source>
+        <translation>افزودن سرور</translation>
     </message>
     <message>
         <source>Recent</source>
@@ -972,6 +968,18 @@ To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&q
 برای رفع این مشکل، هات‌اسپات را به‌جای «%1» از آداپتور throne-tun به اشتراک بگذارید (Settings &gt; Mobile hotspot &gt; Share my internet connection from)، یا هنگام استفاده از حالت Tun هات‌اسپات را خاموش کنید.</translation>
     </message>
     <message>
+        <source>System DNS not restored</source>
+        <translation>DNS سیستم بازگردانده نشد</translation>
+    </message>
+    <message>
+        <source>After Tun stopped, Throne could not put back the DNS servers of these network services: %1. Websites may not load until they are restored.
+
+Throne keeps retrying in the background, and restarting Throne retries as well.</source>
+        <translation>پس از توقف Tun، Throne نتوانست سرورهای DNS این سرویس‌های شبکه را بازگرداند: %1. تا زمان بازگردانی، ممکن است وب‌سایت‌ها باز نشوند.
+
+Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌اندازی دوباره Throne هم دوباره تلاش می‌کند.</translation>
+    </message>
+    <message>
         <source>No profile can be used to build the routing configuration: add a proxy profile first.</source>
         <translation>هیچ نمایه‌ای برای ساخت پیکربندی مسیریابی قابل استفاده نیست: ابتدا یک نمایهٔ پروکسی اضافه کنید.</translation>
     </message>
@@ -1357,18 +1365,6 @@ To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&q
     <message>
         <source>Interface</source>
         <translation>رابط کاربری</translation>
-    </message>
-    <message>
-        <source>Simple hides the advanced options.</source>
-        <translation>حالت ساده گزینه‌های پیشرفته را پنهان می‌کند.</translation>
-    </message>
-    <message>
-        <source>Simple</source>
-        <translation>ساده</translation>
-    </message>
-    <message>
-        <source>Advanced</source>
-        <translation>پیشرفته</translation>
     </message>
     <message>
         <source>Allow other devices to use this DNS server</source>
@@ -2503,10 +2499,6 @@ Included: %2</source>
     <message>
         <source>Resolver for DNS server names</source>
         <translation>ریزالور نام سرورهای DNS</translation>
-    </message>
-    <message>
-        <source>WARP has no config yet: click Generate WARP config.</source>
-        <translation>WARP هنوز پیکربندی ندارد: روی «Generate WARP config» کلیک کنید.</translation>
     </message>
     <message>
         <source>%1 (updated by subscription &quot;%2&quot;)</source>
@@ -4794,6 +4786,10 @@ Error: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Services</source>
+        <translation>سرویس‌ها</translation>
+    </message>
+    <message>
         <source>Latency</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5322,6 +5318,14 @@ Error: %1</source>
         <translation>دانلود نمایهٔ مسیریابی</translation>
     </message>
     <message>
+        <source>Choose profile:</source>
+        <translation>انتخاب نمایه:</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>بیشتر</translation>
+    </message>
+    <message>
         <source>Update rule-sets</source>
         <translation>به‌روزرسانی مجموعه‌قوانین</translation>
     </message>
@@ -5809,10 +5813,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>پرس‌وجوهای DNS</translation>
     </message>
     <message>
-        <source>Lists</source>
-        <translation>فهرست‌ها</translation>
-    </message>
-    <message>
         <source>%1 · rule %2 in the list</source>
         <translation>%1 · قانون %2 در فهرست</translation>
     </message>
@@ -5833,8 +5833,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>ادامهٔ ویرایش</translation>
     </message>
     <message>
-        <source>Everything else goes to</source>
-        <translation>بقیهٔ ترافیک:</translation>
+        <source>Final Exit</source>
+        <translation>خروجی نهایی</translation>
     </message>
     <message>
         <source>Remote profile</source>
@@ -5849,8 +5849,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>اکنون دریافت شود</translation>
     </message>
     <message>
-        <source>Each update replaces the rules, so changes made here last until the next one.</source>
-        <translation>هر به‌روزرسانی قوانین را جایگزین می‌کند، پس تغییراتی که اینجا می‌دهید تا به‌روزرسانی بعدی می‌مانند.</translation>
+        <source>Each update replaces the rules that came from the URL, so edits to them last until the next one. Rules added here are kept.</source>
+        <translation>هر به‌روزرسانی قوانینی را که از URL آمده‌اند جایگزین می‌کند، پس تغییرات شما در آن‌ها تا به‌روزرسانی بعدی می‌مانند. قوانینی که اینجا اضافه می‌کنید حفظ می‌شوند.</translation>
     </message>
     <message>
         <source>OpenVPN and OpenConnect profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
@@ -5873,8 +5873,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>دریافت از راه دور</translation>
     </message>
     <message>
-        <source>This will replace the current rules with the ones fetched from the URL. Continue?</source>
-        <translation>این کار قوانین فعلی را با قوانین دریافت‌شده از URL جایگزین می‌کند. ادامه می‌دهید؟</translation>
+        <source>This will replace the rules that came from the URL, edits to them included, with the ones fetched now. Rules added here are kept. Continue?</source>
+        <translation>این کار قوانینی را که از URL آمده‌اند، همراه با تغییراتی که در آن‌ها داده‌اید، با قوانین تازه دریافت‌شده جایگزین می‌کند. قوانینی که اینجا اضافه کرده‌اید حفظ می‌شوند. ادامه می‌دهید؟</translation>
     </message>
     <message>
         <source>Fetching...</source>
@@ -7531,6 +7531,14 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Exit IP</source>
         <translation>IP خروجی</translation>
     </message>
+    <message>
+        <source>Admin</source>
+        <translation>سرپرست</translation>
+    </message>
+    <message>
+        <source>capabilities</source>
+        <translation>قابلیت‌ها</translation>
+    </message>
 </context>
 <context>
     <name>QGnomeTheme</name>
@@ -8509,8 +8517,8 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>RouteEditor</name>
     <message>
-        <source>Unnamed rule</source>
-        <translation>قانون بی‌نام</translation>
+        <source>Protocol</source>
+        <translation>پروتکل</translation>
     </message>
     <message>
         <source>Proxy</source>
@@ -8859,45 +8867,6 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
 </context>
 <context>
-    <name>QuickListsView</name>
-    <message>
-        <source>Empty.</source>
-        <translation>خالی.</translation>
-    </message>
-    <message>
-        <source>Add an entry</source>
-        <translation>افزودن مورد</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation>افزودن</translation>
-    </message>
-    <message>
-        <source>A line without a prefix is typed by its shape: example.com is a domain suffix, 10.0.0.0/8 an IP range, app.exe a process. The prefixes domain:, keyword:, regex:, ruleset: and processPath: still work.</source>
-        <translation>خطی که پیشوند ندارد از شکلش شناخته می‌شود: example.com پسوند دامنه است، 10.0.0.0/8 محدودهٔ IP و app.exe یک فرآیند. پیشوندهای domain:، keyword:، regex:، ruleset: و processPath: هم همچنان کار می‌کنند.</translation>
-    </message>
-    <message>
-        <source>%1 list</source>
-        <translation>فهرست «%1»</translation>
-    </message>
-    <message>
-        <source>Entry %1 (&quot;%2&quot;): %3</source>
-        <translation>مورد %1 («%2»): %3</translation>
-    </message>
-    <message>
-        <source>Advanced mode shows other rules too. Before these lists: %1. After them: %2.</source>
-        <translation>حالت پیشرفته قوانین دیگری را هم نشان می‌دهد. پیش از این فهرست‌ها: %1. پس از آن‌ها: %2.</translation>
-    </message>
-    <message>
-        <source>Show fewer</source>
-        <translation>نمایش کمتر</translation>
-    </message>
-    <message>
-        <source>%1 more</source>
-        <translation>%1 مورد دیگر</translation>
-    </message>
-</context>
-<context>
     <name>EndpointRulePanel</name>
     <message>
         <source>The Endpoints tab adds and removes this rule. Here you can only move it, to choose which rules run before it.</source>
@@ -8984,12 +8953,12 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>مسیر پیش‌فرض. همیشه آخر است و بالای فهرست تنظیم می‌شود.</translation>
     </message>
     <message>
-        <source>Set above the list, under Everything else goes to.</source>
-        <translation>بالای فهرست، در «بقیهٔ ترافیک» تنظیم می‌شود.</translation>
-    </message>
-    <message>
         <source>Quick list</source>
         <translation>فهرست سریع</translation>
+    </message>
+    <message>
+        <source>empty</source>
+        <translation>خالی</translation>
     </message>
     <message>
         <source>Off · %1</source>
@@ -9004,18 +8973,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>نقطهٔ پایانی</translation>
     </message>
     <message>
-        <source>#</source>
-        <translation>#</translation>
-    </message>
-    <message>
-        <source>Then</source>
-        <translation>اقدام</translation>
-    </message>
-    <message>
-        <source>Rule</source>
-        <translation>قانون</translation>
-    </message>
-    <message>
         <source>Rules</source>
         <translation>قوانین</translation>
     </message>
@@ -9023,12 +8980,16 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>RouteRuleEditor</name>
     <message>
-        <source>Name</source>
-        <translation>نام</translation>
+        <source>Rule name</source>
+        <translation>نام قانون</translation>
     </message>
     <message>
-        <source>When</source>
-        <translation>شرط‌ها</translation>
+        <source>AND</source>
+        <translation>و</translation>
+    </message>
+    <message>
+        <source>OR</source>
+        <translation>یا</translation>
     </message>
     <message>
         <source>+ Add condition</source>
@@ -9037,10 +8998,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Invert: match only what this rule would not match</source>
         <translation>وارونه: فقط چیزی را بگیرد که این قانون در حالت عادی نمی‌گیرد</translation>
-    </message>
-    <message>
-        <source>Then</source>
-        <translation>اقدام</translation>
     </message>
     <message>
         <source>Default</source>
@@ -9103,16 +9060,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>sing-box JSON</translation>
     </message>
     <message>
-        <source>Any of these</source>
-        <translation>هر کدام از این‌ها</translation>
-    </message>
-    <message>
-        <source>Any of these values</source>
-        <translation>هر کدام از این مقدارها</translation>
-    </message>
-    <message>
-        <source>+ Add</source>
-        <translation>+ افزودن</translation>
+        <source>Add a value</source>
+        <translation>افزودن مقدار</translation>
     </message>
     <message>
         <source>Choose app</source>
@@ -9140,6 +9089,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Delete</source>
         <translation>حذف</translation>
+    </message>
+    <message>
+        <source>Filter rules</source>
+        <translation>فیلتر قوانین</translation>
     </message>
     <message>
         <source>Filter by name, domain or app</source>

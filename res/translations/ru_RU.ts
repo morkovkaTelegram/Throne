@@ -28,10 +28,6 @@
         <translation> (выкл.)</translation>
     </message>
     <message>
-        <source>Settings in Advanced mode</source>
-        <translation>Настройки в расширенном режиме</translation>
-    </message>
-    <message>
         <source>Search Settings</source>
         <translation>Поиск настроек</translation>
     </message>
@@ -1240,18 +1236,6 @@ Throne will restart to complete the restore.</source>
     <message>
         <source>Interface</source>
         <translation>Интерфейс</translation>
-    </message>
-    <message>
-        <source>Simple hides the advanced options.</source>
-        <translation>Простой режим скрывает дополнительные параметры.</translation>
-    </message>
-    <message>
-        <source>Simple</source>
-        <translation>Простой</translation>
-    </message>
-    <message>
-        <source>Advanced</source>
-        <translation>Расширенный</translation>
     </message>
     <message>
         <source>Allow other devices to use this DNS server</source>
@@ -4402,10 +4386,6 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>Добавить эти удалённые профили маршрутизации?</translation>
     </message>
     <message>
-        <source>WARP has no config yet: click Generate WARP config.</source>
-        <translation>У WARP еще нет конфигурации: нажмите «Сгенерировать конфигурацию WARP».</translation>
-    </message>
-    <message>
         <source>Generating the AmneziaWG QUIC signature...</source>
         <translation>Генерация QUIC-сигнатуры AmneziaWG...</translation>
     </message>
@@ -5949,8 +5929,8 @@ Close without saving?</source>
         <translation>Также преобразует адреса прокси-серверов в IP</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Добавить</translation>
+        <source>Add server</source>
+        <translation>Добавить сервер</translation>
     </message>
     <message>
         <source>Recent</source>
@@ -10488,6 +10468,10 @@ Error: %1</source>
         <translation>Скорость</translation>
     </message>
     <message>
+        <source>Services</source>
+        <translation>Сервисы</translation>
+    </message>
+    <message>
         <source>Sort by:</source>
         <translation>Сортировать по:</translation>
     </message>
@@ -11344,6 +11328,14 @@ Restart Throne as administrator to use Tun mode and the kill switch.</source>
         <translation>Скачать профиль маршрутизации</translation>
     </message>
     <message>
+        <source>Choose profile:</source>
+        <translation>Выберите профиль:</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Ещё</translation>
+    </message>
+    <message>
         <source>%1 (downloading)</source>
         <translation>%1 (загрузка)</translation>
     </message>
@@ -11714,6 +11706,18 @@ To fix this, share the hotspot from the throne-tun adapter instead of &quot;%1&q
 В этом случае Windows игнорирует привязку к адаптеру, которая не пускает собственные подключения Throne в Tun, поэтому они зацикливаются обратно в него и не работают.
 
 Чтобы это исправить, раздавайте хот-спот с адаптера throne-tun вместо «%1» (Параметры &gt; Мобильный хот-спот &gt; Совместное использование подключения к Интернету) или отключайте хот-спот на время работы в режиме Tun.</translation>
+    </message>
+    <message>
+        <source>System DNS not restored</source>
+        <translation>Системный DNS не восстановлен</translation>
+    </message>
+    <message>
+        <source>After Tun stopped, Throne could not put back the DNS servers of these network services: %1. Websites may not load until they are restored.
+
+Throne keeps retrying in the background, and restarting Throne retries as well.</source>
+        <translation>После остановки Tun Throne не смог вернуть DNS-серверы следующих сетевых служб: %1. Пока они не восстановлены, сайты могут не открываться.
+
+Throne продолжает попытки в фоне; перезапуск Throne тоже повторит попытку.</translation>
     </message>
     <message>
         <source>Core exited, cleaning up...</source>
@@ -13772,8 +13776,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Предпросмотр удалённого профиля</translation>
     </message>
     <message>
-        <source>This will replace the current rules with the ones fetched from the URL. Continue?</source>
-        <translation>Текущие правила будут заменены правилами, загруженными по URL. Продолжить?</translation>
+        <source>This will replace the rules that came from the URL, edits to them included, with the ones fetched now. Rules added here are kept. Continue?</source>
+        <translation>Правила, полученные по URL, будут заменены загруженными сейчас, вместе с вашими правками в них. Добавленные здесь правила сохранятся. Продолжить?</translation>
     </message>
     <message>
         <source>Enter a valid http(s) URL first.</source>
@@ -13804,10 +13808,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>DNS-запросы</translation>
     </message>
     <message>
-        <source>Lists</source>
-        <translation>Списки</translation>
-    </message>
-    <message>
         <source>%1 · rule %2 in the list</source>
         <translation>%1 · правило %2 в списке</translation>
     </message>
@@ -13828,8 +13828,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Продолжить редактирование</translation>
     </message>
     <message>
-        <source>Everything else goes to</source>
-        <translation>Остальной трафик:</translation>
+        <source>Final Exit</source>
+        <translation>Конечный выход</translation>
     </message>
     <message>
         <source>Remote profile</source>
@@ -13844,8 +13844,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Загрузить сейчас</translation>
     </message>
     <message>
-        <source>Each update replaces the rules, so changes made here last until the next one.</source>
-        <translation>Каждое обновление заменяет правила, поэтому сделанные здесь изменения сохранятся только до следующего.</translation>
+        <source>Each update replaces the rules that came from the URL, so edits to them last until the next one. Rules added here are kept.</source>
+        <translation>Каждое обновление заменяет правила, полученные по URL, поэтому правки в них сохранятся только до следующего. Добавленные здесь правила сохраняются.</translation>
     </message>
     <message>
         <source>OpenVPN and OpenConnect profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
@@ -13876,7 +13876,7 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Disabled</source>
-        <translation>Выключено</translation>
+        <translation>Выкл.</translation>
     </message>
     <message>
         <source>Due now</source>
@@ -13911,6 +13911,14 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Ядро</translation>
     </message>
     <message>
+        <source>capabilities</source>
+        <translation>возможности</translation>
+    </message>
+    <message>
+        <source>Admin</source>
+        <translation>Администратор</translation>
+    </message>
+    <message>
         <source>Network</source>
         <translation>Сеть</translation>
     </message>
@@ -13928,11 +13936,11 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
     <message>
         <source>Next sub update</source>
-        <translation>След. обновл. подписки</translation>
+        <translation>Обновл. подписки</translation>
     </message>
     <message>
         <source>Next remote routing profile update</source>
-        <translation>След. обновл. удаленного профиля маршрутизации</translation>
+        <translation>Обновл. маршрутов</translation>
     </message>
     <message>
         <source>System</source>
@@ -18553,8 +18561,8 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>RouteEditor</name>
     <message>
-        <source>Unnamed rule</source>
-        <translation>Правило без названия</translation>
+        <source>Protocol</source>
+        <translation>Протокол</translation>
     </message>
     <message>
         <source>Proxy</source>
@@ -18903,45 +18911,6 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
 </context>
 <context>
-    <name>QuickListsView</name>
-    <message>
-        <source>Empty.</source>
-        <translation>Пусто.</translation>
-    </message>
-    <message>
-        <source>Add an entry</source>
-        <translation>Добавить запись</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation>Добавить</translation>
-    </message>
-    <message>
-        <source>A line without a prefix is typed by its shape: example.com is a domain suffix, 10.0.0.0/8 an IP range, app.exe a process. The prefixes domain:, keyword:, regex:, ruleset: and processPath: still work.</source>
-        <translation>Строка без префикса распознается по виду: example.com — суффикс домена, 10.0.0.0/8 — диапазон IP, app.exe — процесс. Префиксы domain:, keyword:, regex:, ruleset: и processPath: тоже работают.</translation>
-    </message>
-    <message>
-        <source>%1 list</source>
-        <translation>Список «%1»</translation>
-    </message>
-    <message>
-        <source>Entry %1 (&quot;%2&quot;): %3</source>
-        <translation>Запись %1 («%2»): %3</translation>
-    </message>
-    <message>
-        <source>Advanced mode shows other rules too. Before these lists: %1. After them: %2.</source>
-        <translation>В расширенном режиме видны и другие правила. Перед этими списками: %1. После них: %2.</translation>
-    </message>
-    <message>
-        <source>Show fewer</source>
-        <translation>Свернуть</translation>
-    </message>
-    <message>
-        <source>%1 more</source>
-        <translation>Еще %1</translation>
-    </message>
-</context>
-<context>
     <name>EndpointRulePanel</name>
     <message>
         <source>The Endpoints tab adds and removes this rule. Here you can only move it, to choose which rules run before it.</source>
@@ -19030,12 +18999,12 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Маршрут по умолчанию. Всегда последний, задается над списком.</translation>
     </message>
     <message>
-        <source>Set above the list, under Everything else goes to.</source>
-        <translation>Задается над списком, в поле «Остальной трафик».</translation>
-    </message>
-    <message>
         <source>Quick list</source>
         <translation>Быстрый список</translation>
+    </message>
+    <message>
+        <source>empty</source>
+        <translation>пусто</translation>
     </message>
     <message>
         <source>Off · %1</source>
@@ -19050,18 +19019,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Конечная точка</translation>
     </message>
     <message>
-        <source>#</source>
-        <translation>#</translation>
-    </message>
-    <message>
-        <source>Then</source>
-        <translation>Действие</translation>
-    </message>
-    <message>
-        <source>Rule</source>
-        <translation>Правило</translation>
-    </message>
-    <message>
         <source>Rules</source>
         <translation>Правила</translation>
     </message>
@@ -19069,12 +19026,16 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>RouteRuleEditor</name>
     <message>
-        <source>Name</source>
-        <translation>Название</translation>
+        <source>Rule name</source>
+        <translation>Название правила</translation>
     </message>
     <message>
-        <source>When</source>
-        <translation>Условия</translation>
+        <source>AND</source>
+        <translation>И</translation>
+    </message>
+    <message>
+        <source>OR</source>
+        <translation>ИЛИ</translation>
     </message>
     <message>
         <source>+ Add condition</source>
@@ -19083,10 +19044,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Invert: match only what this rule would not match</source>
         <translation>Инвертировать: срабатывать только на то, что не подходит под условия</translation>
-    </message>
-    <message>
-        <source>Then</source>
-        <translation>Действие</translation>
     </message>
     <message>
         <source>Default</source>
@@ -19149,16 +19106,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>sing-box JSON</translation>
     </message>
     <message>
-        <source>Any of these</source>
-        <translation>Любое из условий</translation>
-    </message>
-    <message>
-        <source>Any of these values</source>
-        <translation>Любое из значений</translation>
-    </message>
-    <message>
-        <source>+ Add</source>
-        <translation>+ Добавить</translation>
+        <source>Add a value</source>
+        <translation>Добавить значение</translation>
     </message>
     <message>
         <source>Choose app</source>
@@ -19186,6 +19135,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Delete</source>
         <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Filter rules</source>
+        <translation>Фильтр правил</translation>
     </message>
     <message>
         <source>Filter by name, domain or app</source>

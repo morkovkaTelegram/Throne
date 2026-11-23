@@ -24,10 +24,6 @@
         <translation>设置</translation>
     </message>
     <message>
-        <source>Settings in Advanced mode</source>
-        <translation>高级模式中的设置</translation>
-    </message>
-    <message>
         <source>Nothing found</source>
         <translation>找不到任何内容</translation>
     </message>
@@ -700,20 +696,8 @@ Outbound: %4</source>
         <translation>语言</translation>
     </message>
     <message>
-        <source>Simple hides the advanced options.</source>
-        <translation>简洁模式隐藏高级选项。</translation>
-    </message>
-    <message>
         <source>Interface</source>
         <translation>界面</translation>
-    </message>
-    <message>
-        <source>Simple</source>
-        <translation>简洁</translation>
-    </message>
-    <message>
-        <source>Advanced</source>
-        <translation>高级</translation>
     </message>
     <message>
         <source>hwid=custom_value,os=custom_os,osVersion=custom_version,model=custom_model</source>
@@ -4178,10 +4162,6 @@ Included: %2</source>
         <translation>WARP 开启时必需：点击【生成 WARP 配置】，或手动填写。</translation>
     </message>
     <message>
-        <source>WARP has no config yet: click Generate WARP config.</source>
-        <translation>WARP 尚无配置: 点击【生成 WARP 配置】。</translation>
-    </message>
-    <message>
         <source>Generating the AmneziaWG QUIC signature...</source>
         <translation>正在生成 AmneziaWG QUIC 签名...</translation>
     </message>
@@ -5899,8 +5879,8 @@ Close without saving?</source>
         <translation>也用于解析代理服务器地址</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>添加</translation>
+        <source>Add server</source>
+        <translation>添加服务器</translation>
     </message>
     <message>
         <source>Recent</source>
@@ -10666,6 +10646,10 @@ Close without saving?</source>
         <translation>速度</translation>
     </message>
     <message>
+        <source>Services</source>
+        <translation>服务</translation>
+    </message>
+    <message>
         <source>Latency</source>
         <translation>延迟</translation>
     </message>
@@ -11256,6 +11240,14 @@ Error: %1</source>
     <message>
         <source>Download routing profile</source>
         <translation>下载路由配置档</translation>
+    </message>
+    <message>
+        <source>Choose profile:</source>
+        <translation>选择配置档：</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>更多</translation>
     </message>
     <message>
         <source>%1 (downloading)</source>
@@ -13213,6 +13205,18 @@ Windows 随后会忽略让 Throne 自身连接不进入 Tun 的适配器绑定�
 要修复这个问题，请从 throne-tun 适配器而不是 &quot;%1&quot; 共享热点 (设置 &gt; 移动热点 &gt; 从以下位置共享我的 Internet 连接)，或在使用 Tun 模式时关闭热点。</translation>
     </message>
     <message>
+        <source>System DNS not restored</source>
+        <translation>系统 DNS 未恢复</translation>
+    </message>
+    <message>
+        <source>After Tun stopped, Throne could not put back the DNS servers of these network services: %1. Websites may not load until they are restored.
+
+Throne keeps retrying in the background, and restarting Throne retries as well.</source>
+        <translation>Tun 停止后，Throne 无法恢复以下网络服务的 DNS 服务器：%1。在恢复之前，网站可能无法打开。
+
+Throne 会在后台持续重试，重启 Throne 也会重试。</translation>
+    </message>
+    <message>
         <source>No profile can be used to build the routing configuration: add a proxy profile first.</source>
         <translation>没有可用于构建路由配置的配置档：请先添加一个代理配置档。</translation>
     </message>
@@ -13652,8 +13656,8 @@ Windows 随后会忽略让 Throne 自身连接不进入 Tun 的适配器绑定�
         <translation>从远端获取</translation>
     </message>
     <message>
-        <source>This will replace the current rules with the ones fetched from the URL. Continue?</source>
-        <translation>这样将会用从该 URL 获取的规则来替换当前规则。 继续吗?</translation>
+        <source>This will replace the rules that came from the URL, edits to them included, with the ones fetched now. Rules added here are kept. Continue?</source>
+        <translation>这将用现在获取的规则替换来自该 URL 的规则，包括对它们所做的修改。在这里添加的规则会被保留。继续吗?</translation>
     </message>
     <message>
         <source>Fetching...</source>
@@ -13744,10 +13748,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>DNS 查询</translation>
     </message>
     <message>
-        <source>Lists</source>
-        <translation>列表</translation>
-    </message>
-    <message>
         <source>%1 · rule %2 in the list</source>
         <translation>%1 · 列表中的第 %2 条规则</translation>
     </message>
@@ -13768,8 +13768,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>继续编辑</translation>
     </message>
     <message>
-        <source>Everything else goes to</source>
-        <translation>其余流量：</translation>
+        <source>Final Exit</source>
+        <translation>最终出口</translation>
     </message>
     <message>
         <source>Remote profile</source>
@@ -13784,8 +13784,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>立即获取</translation>
     </message>
     <message>
-        <source>Each update replaces the rules, so changes made here last until the next one.</source>
-        <translation>每次更新都会替换规则，因此在这里所做的更改只保留到下一次更新。</translation>
+        <source>Each update replaces the rules that came from the URL, so edits to them last until the next one. Rules added here are kept.</source>
+        <translation>每次更新都会替换来自该 URL 的规则，因此对这些规则的修改只保留到下一次更新。在这里添加的规则会被保留。</translation>
     </message>
     <message>
         <source>OpenVPN and OpenConnect profiles started together with this routing profile. Each one adds an endpoint rule to the list, which you can move but not edit.</source>
@@ -13805,6 +13805,14 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Core</source>
         <translation>核心</translation>
+    </message>
+    <message>
+        <source>capabilities</source>
+        <translation>能力</translation>
+    </message>
+    <message>
+        <source>Admin</source>
+        <translation>管理员</translation>
     </message>
     <message>
         <source>Running Config</source>
@@ -18303,8 +18311,8 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>RouteEditor</name>
     <message>
-        <source>Unnamed rule</source>
-        <translation>未命名规则</translation>
+        <source>Protocol</source>
+        <translation>协议</translation>
     </message>
     <message>
         <source>Proxy</source>
@@ -18653,45 +18661,6 @@ Remove that endpoint from this routing profile as well?</source>
     </message>
 </context>
 <context>
-    <name>QuickListsView</name>
-    <message>
-        <source>Empty.</source>
-        <translation>空。</translation>
-    </message>
-    <message>
-        <source>Add an entry</source>
-        <translation>添加条目</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation>添加</translation>
-    </message>
-    <message>
-        <source>A line without a prefix is typed by its shape: example.com is a domain suffix, 10.0.0.0/8 an IP range, app.exe a process. The prefixes domain:, keyword:, regex:, ruleset: and processPath: still work.</source>
-        <translation>没有前缀的行按其形式识别：example.com 是域名后缀，10.0.0.0/8 是 IP 范围，app.exe 是进程。domain:、keyword:、regex:、ruleset: 和 processPath: 前缀仍然可用。</translation>
-    </message>
-    <message>
-        <source>%1 list</source>
-        <translation>“%1”列表</translation>
-    </message>
-    <message>
-        <source>Entry %1 (&quot;%2&quot;): %3</source>
-        <translation>条目 %1（“%2”）：%3</translation>
-    </message>
-    <message>
-        <source>Advanced mode shows other rules too. Before these lists: %1. After them: %2.</source>
-        <translation>高级模式还会显示其他规则。这些列表之前：%1 条；之后：%2 条。</translation>
-    </message>
-    <message>
-        <source>Show fewer</source>
-        <translation>收起</translation>
-    </message>
-    <message>
-        <source>%1 more</source>
-        <translation>还有 %1 项</translation>
-    </message>
-</context>
-<context>
     <name>EndpointRulePanel</name>
     <message>
         <source>The Endpoints tab adds and removes this rule. Here you can only move it, to choose which rules run before it.</source>
@@ -18778,12 +18747,12 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>默认路由。始终在最后，在列表上方设置。</translation>
     </message>
     <message>
-        <source>Set above the list, under Everything else goes to.</source>
-        <translation>在列表上方的“其余流量”处设置。</translation>
-    </message>
-    <message>
         <source>Quick list</source>
         <translation>快速列表</translation>
+    </message>
+    <message>
+        <source>empty</source>
+        <translation>空</translation>
     </message>
     <message>
         <source>Off · %1</source>
@@ -18798,18 +18767,6 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>端点</translation>
     </message>
     <message>
-        <source>#</source>
-        <translation>#</translation>
-    </message>
-    <message>
-        <source>Then</source>
-        <translation>动作</translation>
-    </message>
-    <message>
-        <source>Rule</source>
-        <translation>规则</translation>
-    </message>
-    <message>
         <source>Rules</source>
         <translation>规则</translation>
     </message>
@@ -18817,12 +18774,16 @@ Remove that endpoint from this routing profile as well?</source>
 <context>
     <name>RouteRuleEditor</name>
     <message>
-        <source>Name</source>
-        <translation>名称</translation>
+        <source>Rule name</source>
+        <translation>规则名称</translation>
     </message>
     <message>
-        <source>When</source>
-        <translation>条件</translation>
+        <source>AND</source>
+        <translation>且</translation>
+    </message>
+    <message>
+        <source>OR</source>
+        <translation>或</translation>
     </message>
     <message>
         <source>+ Add condition</source>
@@ -18831,10 +18792,6 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Invert: match only what this rule would not match</source>
         <translation>反转：只匹配本规则原本不会匹配的流量</translation>
-    </message>
-    <message>
-        <source>Then</source>
-        <translation>动作</translation>
     </message>
     <message>
         <source>Default</source>
@@ -18897,16 +18854,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>sing-box JSON</translation>
     </message>
     <message>
-        <source>Any of these</source>
-        <translation>满足任一</translation>
-    </message>
-    <message>
-        <source>Any of these values</source>
-        <translation>任一值</translation>
-    </message>
-    <message>
-        <source>+ Add</source>
-        <translation>+ 添加</translation>
+        <source>Add a value</source>
+        <translation>添加值</translation>
     </message>
     <message>
         <source>Choose app</source>
@@ -18934,6 +18883,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Delete</source>
         <translation>删除</translation>
+    </message>
+    <message>
+        <source>Filter rules</source>
+        <translation>过滤规则</translation>
     </message>
     <message>
         <source>Filter by name, domain or app</source>
