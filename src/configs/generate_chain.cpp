@@ -5,7 +5,6 @@
 #include "include/configs/common/Protocols.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/utils.h"
-#include "include/configs/outbounds/tor.h"
 #include "include/global/Configs.hpp"
 
 #include <QApplication>
@@ -128,7 +127,9 @@ namespace Configs {
                         scan.coreTransitions++;
                     }
                     inXray = false;
-                    ents.append(getWarpProfile());
+                    auto exitEnt = exitProfile(&res.error);
+                    if (exitEnt == nullptr) return res;
+                    ents.append(std::move(exitEnt));
                     continue;
                 }
                 auto ent = getProfile(id);
@@ -257,10 +258,10 @@ namespace Configs {
                 QString nextTag;
                 if (idx < ents.size() - 1) nextTag = hopTag(opts.prefix, opts.startSuffix + idx + 1);
                 if (opts.includeProxy && idx == 0) tag = tags::proxy;
-                // idx 0 is warp under the tag "proxy", so idx 1 takes "warp-bypass" for rules to name.
+                // idx 0 is the exit under the tag "proxy", so idx 1 takes "warp-bypass" for rules to name.
                 if (opts.warpWrap && idx == 1) tag = tags::warpBypass;
                 const auto& ent = ents[idx];
-                // Only the head hop (and warp's wrapped outbound) gets a tag rules can name.
+                // Only the head hop (and the exit's wrapped outbound) gets a tag rules can name.
                 const bool addressableHop = idx == 0 || (opts.warpWrap && idx == 1) || opts.addressableTags.contains(tag);
                 if (addressableHop && Protocols::Is(ent->type, Protocols::VpnEndpoint)) {
                     out.vpnEndpointProfiles.insert(tag, ent->id);
@@ -389,8 +390,15 @@ namespace Configs {
                     {"destOverride", QJsonArray{"http", "tls", "quic"}},
                     {"routeOnly", false}
                 };
-                auto inbounds = (!ctx.policy.listeners || req.soleXrayInbound) ? QJsonArray()
-                                                                               : userXrayConfig["inbounds"].toArray();
+                // Reads the listener inbounds, so it must run before they are dropped.
+                RouteXrayListenerRulesViaBridge(userXrayConfig);
+                if (req.sideXrayInstance) {
+                    // Only what clashes with another instance goes; routing, balancers and observatories stay.
+                    static const QSet<QString> isolated = {"inbounds", "api", "metrics", "reverse", "env", "geodata"};
+                    for (const auto &key : userXrayConfig.keys())
+                        if (isolated.contains(key.toLower())) userXrayConfig.remove(key);
+                }
+                auto inbounds = ctx.policy.listeners ? userXrayConfig["inbounds"].toArray() : QJsonArray();
                 inbounds.prepend(bridgeInbound);
                 userXrayConfig["inbounds"] = inbounds;
                 if (dataManager->settingsRepo->xray_use_system_ca) {

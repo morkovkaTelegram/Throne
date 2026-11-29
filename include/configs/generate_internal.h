@@ -13,8 +13,10 @@
 #include <memory>
 #include <optional>
 
+#include "include/configs/AutoSelectorPlan.h"
 #include "include/configs/generate.h"
 #include "include/configs/common/ResolverSource.h"
+#include "include/configs/common/xrayStreamSetting.h"
 #include "include/database/entities/Profile.h"
 #include "include/database/entities/RouteProfile.h"
 #include "include/global/Utils.hpp"
@@ -43,7 +45,7 @@ namespace Configs {
             constexpr auto dnsSystem = "dns-system";
             constexpr auto mixedIn = "mixed-in";
             constexpr auto tunIn = "tun-in";
-            constexpr auto xrayFullConfigIn = "throne-bridge";
+            constexpr auto xrayFullConfigIn = XrayFullConfigBridgeTag;
 
             constexpr auto adblockRuleSet = "throne-adblocksingbox";
             constexpr auto privateRangesRuleSet = "throne-private-ranges";
@@ -198,6 +200,8 @@ namespace Configs {
             HopNeeds needs;
             QList<QString> vpnAuxTags;
             BridgeSet bridges;
+            // Filled by selectorPlan(): a selector is planned once per build, so the prerequisites and its group agree on members.
+            QHash<int, AutoSelectorPlan> selectorPlans;
             std::shared_ptr<BuildConfigResult> result = std::make_shared<BuildConfigResult>();
         };
 
@@ -248,8 +252,8 @@ namespace Configs {
             int singToXrayPort = -1;
             int xrayToSingPort = -1;
             int xrayFullConfigPort = -1;
-            // Sibling configs from one subscription repeat these ports and would fail to bind.
-            bool soleXrayInbound = false;
+            // The full config runs beside other Xray instances, whose ports and process-wide services it would clash with.
+            bool sideXrayInstance = false;
             bool warpWrap = false;
             bool auxiliary = false;
             QSet<QString> addressableTags;
@@ -282,14 +286,17 @@ namespace Configs {
         bool isCustomFullConfig(const std::shared_ptr<Profile> &profile);
         bool isXrayFullConfig(const std::shared_ptr<Profile> &profile);
         bool usesXrayCore(const std::shared_ptr<Profile> &profile);
-        bool torExit();
+        ExitThrough activeExit();
         bool exitWrapperOn();
-        std::shared_ptr<Profile> getWarpProfile();
+        // Wraps the selected profile under the "proxy" tag; nullptr, with *error saying why, when the active exit cannot be built.
+        std::shared_ptr<Profile> exitProfile(QString *error = nullptr);
+        QString exitError();
         std::shared_ptr<Profile> resolveExtraCoreProfile(const std::shared_ptr<Profile> &ent);
         QString scanCloneBlocker(const std::shared_ptr<Profile> &profile);
         std::shared_ptr<Profile> scanDeepClone(const std::shared_ptr<Profile> &base);
 
         std::shared_ptr<Profile> chainSelectorHop(const std::shared_ptr<Profile> &ent);
+        AutoSelectorPlan selectorPlan(BuildContext &ctx, const std::shared_ptr<Profile> &selectorEnt);
         void calculatePrerequisites(BuildContext &ctx);
         QList<int> unwrapChain(int entID);
 

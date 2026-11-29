@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <memory>
 
@@ -10,6 +11,7 @@
 #include <QVector>
 #include <QScrollBar>
 #include <QToolButton>
+#include <QStyle>
 
 #include "include/ui/utils/HeaderSortArrow.h"
 #include "include/ui/utils/ProfilesTableModel.h"
@@ -22,9 +24,9 @@ namespace Configs {
 class ProfilesTableFilterHeader : public QHeaderView {
     Q_OBJECT
 public:
-    // The band is the header's own child: setOffset() scrolls viewport children.
+    // A table child spans the row-number gutter and stays fixed during horizontal scrolling.
     explicit ProfilesTableFilterHeader(QWidget *parent = nullptr)
-        : QHeaderView(Qt::Horizontal, parent), m_subCard(new SubscriptionInfoCard(this)) {
+        : QHeaderView(Qt::Horizontal, parent), m_subCard(new SubscriptionInfoCard(parent)) {
         setSectionsClickable(true);
         setDefaultAlignment(Qt::AlignHCenter | Qt::AlignTop);
 
@@ -59,7 +61,7 @@ public:
 
         test_filter = new QLineEdit(this->viewport()); 
         test_filter->setPlaceholderText(tr("Filter by country or service..."));
-        test_filter->setToolTip(tr("Countries or working services, e.g. \"DE gemini\"; \"!netflix\" finds refusals."));
+        test_filter->setToolTip(tr("Countries or working services, e.g. \"!RU gemini+US\" (Gemini sees US); \"!netflix\" finds refusals."));
         test_filter->setClearButtonEnabled(true);
         connect(test_filter, &QLineEdit::textChanged, [this](const QString &text) {
             emit testFilterChanged(text);
@@ -68,6 +70,10 @@ public:
         for (QLineEdit *edit : filterEdits()) edit->installEventFilter(this);
 
         connect(this, &QHeaderView::sectionResized, this, &ProfilesTableFilterHeader::adjustPositions);
+        connect(this, &QHeaderView::sectionMoved, this, [this] {
+            adjustPositions();
+            updateFilterTabOrder();
+        });
 
         setFiltersVisible(false);
     }
@@ -77,10 +83,42 @@ public:
     }
 
     void setLastFilterColumn(int column) {
+        // The former combined test column (3) held the country filter.
+        if (column == ProfilesTableModel::ColLatency) column = ProfilesTableModel::ColExitIP;
         m_lastFilterColumn = editForColumn(column) ? column : ProfilesTableModel::ColName;
     }
 
     bool filtersVisible() const { return m_filtersVisible; }
+
+    // Logical columns in display order; empty while that is the model order.
+    QList<int> columnOrder() const {
+        QList<int> order;
+        bool moved = false;
+        for (int visual = 0; visual < count(); ++visual) {
+            order << logicalIndex(visual);
+            moved |= order.last() != visual;
+        }
+        return moved ? order : QList<int>{};
+    }
+
+    // Unknown and repeated columns are skipped; the ones left out follow in model order.
+    void setColumnOrder(const QList<int> &order) {
+        QList<int> wanted;
+        for (const int column : order) {
+            if (column >= 0 && column < count() && !wanted.contains(column)) wanted << column;
+        }
+        for (int column = 0; column < count(); ++column) {
+            if (!wanted.contains(column)) wanted << column;
+        }
+        bool moved = false;
+        for (int visual = 0; visual < wanted.size(); ++visual) {
+            const int from = visualIndex(wanted[visual]);
+            if (from == visual) continue;
+            moveSection(from, visual);
+            moved = true;
+        }
+        if (moved) emit columnOrderChanged();
+    }
 
     // Section -1 hides the arrow. Returns whether the section moved, which changes the reserved room and so the fitted widths.
     bool setSortSection(int section, bool descending) {
@@ -96,6 +134,19 @@ public:
     void focusLastFilterField() {
         if (!m_filtersVisible) return;
         QLineEdit *edit = editForColumn(m_lastFilterColumn);
+        if (!edit || isSectionHidden(columnOf(edit))) {
+            edit = nullptr;
+            for (auto *candidate : filterEditsOnScreen()) {
+                if (!isSectionHidden(columnOf(candidate))) {
+                    edit = candidate;
+                    break;
+                }
+            }
+        }
+        if (!edit) {
+            emit focusTableRequested(false);
+            return;
+        }
         // Tab/Backtab/Shortcut focus reasons make QLineEdit select all; OtherFocusReason does not.
         edit->setFocus(Qt::OtherFocusReason);
         edit->end(false);
@@ -103,6 +154,8 @@ public:
 
     QSize sizeHint() const override {
         QSize s = QHeaderView::sizeHint();
+        // Keep a right-clickable header even when every column has been unchecked.
+        s.setHeight(qMax(s.height(), fontMetrics().height() + 2 * style()->pixelMetric(QStyle::PM_HeaderMargin, nullptr, this)));
         if (m_filtersVisible) {
             s.setHeight(s.height() + 32);
         }
@@ -182,6 +235,7 @@ public slots:
         for (QLineEdit *edit : filterEdits()) edit->setVisible(visible);
 
         emit geometriesChanged();
+        adjustPositions();
 
         if (visible) focusLastFilterField();
         else if (focused) emit focusTableRequested(false);
@@ -189,7 +243,10 @@ public slots:
 
     void adjustPositions() {
         if (!m_subCard->isHidden()) {
-            m_subCard->setGeometry(0, 0, width(), m_subCard->height());
+            const QRect tableRect = parentWidget()->contentsRect();
+            const QPoint headerPos = mapTo(parentWidget(), QPoint(0, 0));
+            m_subCard->setGeometry(tableRect.left(), headerPos.y(),
+                                   headerPos.x() + width() - tableRect.left(), m_subCard->height());
             m_subCard->raise();
         }
 
@@ -200,14 +257,23 @@ public slots:
 
         const int editHeight = 24;
         const int topPos = height() - editHeight - 4;
+        QLineEdit *hiddenFocus = nullptr;
 
         auto place = [&](QLineEdit *edit, int section) {
+            const bool visible = !isSectionHidden(section);
+            if (!visible) {
+                if (edit->hasFocus()) hiddenFocus = edit;
+                edit->clear();
+            }
+            edit->setVisible(visible);
+            if (!visible) return;
             edit->setGeometry(sectionViewportPosition(section) + 2, topPos, sectionSize(section) - 4, editHeight);
         };
         place(type_filter, ProfilesTableModel::ColType);
         place(address_filter, ProfilesTableModel::ColAddress);
         place(name_filter, ProfilesTableModel::ColName);
-        place(test_filter, ProfilesTableModel::ColTestResult);
+        place(test_filter, ProfilesTableModel::ColExitIP);
+        if (hiddenFocus) focusLastFilterField();
     }
 
 signals:
@@ -217,12 +283,24 @@ signals:
     void testFilterChanged(const QString &text);
     void focusTableRequested(bool selectFirst);
     void lastFilterColumnChanged(int column);
+    void columnOrderChanged();
     // The checkable toolbutton owns the visible state, so it has to be the one to untoggle us.
     void closeRequested();
 
 private:
     std::array<QLineEdit*, 4> filterEdits() const {
         return {type_filter, address_filter, name_filter, test_filter};
+    }
+
+    std::array<QLineEdit*, 4> filterEditsOnScreen() const {
+        auto edits = filterEdits();
+        std::ranges::sort(edits, {}, [this](QLineEdit *edit) { return visualIndex(columnOf(edit)); });
+        return edits;
+    }
+
+    void updateFilterTabOrder() {
+        const auto edits = filterEditsOnScreen();
+        for (size_t i = 1; i < edits.size(); ++i) setTabOrder(edits[i - 1], edits[i]);
     }
 
     static bool isTextEditingKey(QKeyEvent *key) {
@@ -251,7 +329,7 @@ private:
         case ProfilesTableModel::ColType:       return type_filter;
         case ProfilesTableModel::ColAddress:    return address_filter;
         case ProfilesTableModel::ColName:       return name_filter;
-        case ProfilesTableModel::ColTestResult: return test_filter;
+        case ProfilesTableModel::ColExitIP:     return test_filter;
         default:                                return nullptr;
         }
     }
@@ -260,7 +338,7 @@ private:
         if (edit == type_filter)    return ProfilesTableModel::ColType;
         if (edit == address_filter) return ProfilesTableModel::ColAddress;
         if (edit == name_filter)    return ProfilesTableModel::ColName;
-        if (edit == test_filter)    return ProfilesTableModel::ColTestResult;
+        if (edit == test_filter)    return ProfilesTableModel::ColExitIP;
         return -1;
     }
 

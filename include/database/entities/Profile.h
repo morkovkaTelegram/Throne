@@ -20,7 +20,6 @@
 #include "include/configs/outbounds/ssh.h"
 #include "include/configs/outbounds/trojan.h"
 #include "include/configs/outbounds/tuic.h"
-#include "include/configs/outbounds/juicity.h"
 #include "include/configs/outbounds/trusttunnel.h"
 #include "include/configs/outbounds/naive.h"
 #include "include/configs/outbounds/openvpn.h"
@@ -38,6 +37,8 @@
 namespace Configs {
     // `latency` sentinel: egress probe failed, but the core reports the tunnel up.
     constexpr int kLatencyConnectOnly = -2;
+    // `latency` sentinel: the test failed while the local network was down, so it says nothing about the profile.
+    constexpr int kLatencyInconclusive = -3;
 
     class Profile {
     public:
@@ -77,7 +78,18 @@ namespace Configs {
         // Untested profiles are neither; a kLatencyConnectOnly tunnel counts as working.
         [[nodiscard]] bool IsWorking() const { return latency > 0 || latency == kLatencyConnectOnly; }
 
-        [[nodiscard]] bool IsUnavailable() const { return latency < 0 && latency != kLatencyConnectOnly; }
+        [[nodiscard]] bool IsUnavailable() const {
+            return latency < 0 && latency != kLatencyConnectOnly && latency != kLatencyInconclusive;
+        }
+
+        // Untested and inconclusive profiles have none: a no-network result counts as never measured.
+        [[nodiscard]] bool HasLatencyResult() const { return latency != 0 && latency != kLatencyInconclusive; }
+
+        [[nodiscard]] QString DisplayLatency() const;
+
+        [[nodiscard]] QString DisplayExitIP() const;
+
+        [[nodiscard]] QString DisplaySpeed() const;
 
         [[nodiscard]] QString DisplayTestResult() const;
 
@@ -143,10 +155,6 @@ namespace Configs {
 
         [[nodiscard]] Configs::tuic *TUIC() const {
             return dynamic_cast<Configs::tuic *>(outbound.get());
-        };
-
-        [[nodiscard]] Configs::juicity *Juicity() const {
-            return dynamic_cast<Configs::juicity *>(outbound.get());
         };
 
         [[nodiscard]] Configs::trusttunnel *TrustTunnel() const {

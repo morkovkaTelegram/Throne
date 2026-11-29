@@ -755,7 +755,6 @@ QToolButton::menu-indicator {
      <addaction name="actionService_Check_Selected"/>
      <addaction name="actionResolve_Selected_Out_IP"/>
      <addaction name="menu_resolve_selected"/>
-     <addaction name="menu_find_settings"/>
      <addaction name="separator"/>
      <addaction name="menu_stop_testing"/>
      <addaction name="actionClear_Test_Result"/>
@@ -779,6 +778,7 @@ QToolButton::menu-indicator {
     <addaction name="menu_start"/>
     <addaction name="menu_stop"/>
     <addaction name="menu_edit"/>
+    <addaction name="menu_find_warp_endpoint"/>
     <addaction name="separator"/>
     <addaction name="menu_test_selected"/>
     <addaction name="menu_share_item"/>
@@ -841,7 +841,6 @@ QToolButton::menu-indicator {
     <addaction name="actionSpeedtest_Current"/>
     <addaction name="separator"/>
     <addaction name="menu_otp_manager"/>
-    <addaction name="menu_scanner"/>
     <addaction name="separator"/>
     <addaction name="actionTraffic_Stats"/>
    </widget>
@@ -1120,16 +1119,6 @@ QToolButton::menu-indicator {
     <string>OTP Manager</string>
    </property>
   </action>
-  <action name="menu_scanner">
-   <property name="text">
-    <string>IP Scanner</string>
-   </property>
-  </action>
-  <action name="menu_find_settings">
-   <property name="text">
-    <string>Find working settings</string>
-   </property>
-  </action>
   <action name="actionRestart_Program">
    <property name="text">
     <string>Restart program</string>
@@ -1380,17 +1369,14 @@ QToolButton::menu-indicator {
     <string notr="true">Cloudflare WARP</string>
    </property>
   </action>
-  <action name="menu_exit_tor">
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-   <property name="text">
-    <string notr="true">Tor</string>
-   </property>
-  </action>
   <action name="menu_edit_route">
    <property name="text">
     <string>Edit current profile</string>
+   </property>
+  </action>
+  <action name="menu_find_warp_endpoint">
+   <property name="text">
+    <string>Find WARP endpoint</string>
    </property>
   </action>
  </widget>

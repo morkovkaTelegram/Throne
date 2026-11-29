@@ -5,7 +5,6 @@
 #include "include/configs/common/Protocols.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/utils.h"
-#include "include/configs/outbounds/tor.h"
 #include "include/global/Configs.hpp"
 
 #include <QApplication>
@@ -136,25 +135,32 @@ namespace Configs {
             return nullptr;
         }
 
+        AutoSelectorPlan selectorPlan(BuildContext &ctx, const std::shared_ptr<Profile> &selectorEnt) {
+            if (const auto it = ctx.selectorPlans.constFind(selectorEnt->id); it != ctx.selectorPlans.cend()) return *it;
+            const auto plan = PlanAutoSelector(selectorEnt);
+            ctx.selectorPlans.insert(selectorEnt->id, plan);
+            return plan;
+        }
+
     } // namespace gen
 
     namespace {
 
         // Decided up front: the sidecar's DNS carve-outs must be in place before the first connection.
-        bool proxyPathUsesXray(const std::shared_ptr<Profile> &ent)
+        bool proxyPathUsesXray(BuildContext &ctx, const std::shared_ptr<Profile> &ent)
         {
             if (ent->type == "chain") {
                 if (auto chain = ent->Chain(); chain != nullptr) {
                     for (int pid : chain->list) {
                         auto hop = getProfile(pid);
                         if (hop == nullptr) continue;
-                        if (hop->type == "autoselector" ? proxyPathUsesXray(hop) : usesXrayCore(hop)) return true;
+                        if (hop->type == "autoselector" ? proxyPathUsesXray(ctx, hop) : usesXrayCore(hop)) return true;
                     }
                 }
                 return false;
             }
             if (ent->type == "autoselector") {
-                const auto plan = PlanAutoSelector(ent);
+                const auto plan = selectorPlan(ctx, ent);
                 for (int pid : plan.build) {
                     auto member = getProfile(pid);
                     if (member != nullptr && usesXrayCore(member)) return true;
@@ -191,13 +197,8 @@ namespace Configs {
             // A verbatim raw profile takes no twins, and an unreachable bridge still starts a tun.
             ctx.l3Bridge = l3BridgeEnabled(ctx) && !(routeChain->isRaw && routeChain->preventModifications);
 
-            if (torExit()) {
-                if (!tor::Installed()) {
-                    ctx.error = QObject::tr("Tor is enabled but not downloaded yet. Open Routing Settings > Exit and press OK to download it.");
-                    return;
-                }
-            } else if (settings.enable_warp && !WarpConfigured(settings.warp_mode)) {
-                ctx.error = "WARP is enabled but its config has not been generated. Please generate the WARP config first in Routing Settings.";
+            if (auto exitRefusal = exitError(); !exitRefusal.isEmpty()) {
+                ctx.error = std::move(exitRefusal);
                 return;
             }
 
@@ -207,15 +208,15 @@ namespace Configs {
             preReqs.routing.outboundMap[-2] = tags::direct;
             preReqs.routing.outboundMap[warpBypassID] = exitWrapperOn() ? tags::warpBypass : tags::proxy;
             int suffix = 0;
-            if (proxyPathUsesXray(ctx.ent)) ctx.proxyUsesXray = true;
+            if (proxyPathUsesXray(ctx, ctx.ent)) ctx.proxyUsesXray = true;
             for (const auto &item: *neededOutbounds) {
-                if (item < 0) continue;
+                if (item < 0 || preReqs.routing.outboundMap.contains(item)) continue;
                 auto neededEnt = getProfile(item);
                 if (neededEnt == nullptr) {
                     ctx.error = "The routing profile is referencing outbounds that no longer exist, consider revising your settings";
                     return;
                 }
-                if ((neededEnt->outbound != nullptr && neededEnt->outbound->IsExtraCore()) || isCustomFullConfig(neededEnt) || isXrayFullConfig(neededEnt)) {
+                if ((neededEnt->outbound != nullptr && neededEnt->outbound->IsExtraCore()) || isCustomFullConfig(neededEnt)) {
                     ctx.error = "Outbounds used in routing profile cannot use an extra core or be a custom full config";
                     return;
                 }
@@ -251,6 +252,10 @@ namespace Configs {
                 }
                 // Wrapped in its own group's landing/front, as when the profile is started on its own.
                 if (const auto group = dataManager->groupsRepo->GetGroup(neededEnt->gid); group != nullptr) {
+                    if (isXrayFullConfig(neededEnt) && (group->front_proxy_id >= 0 || group->landing_proxy_id >= 0)) {
+                        ctx.error = QCoreApplication::translate("Validation", "An Xray full config used in a routing rule cannot have a group front or landing proxy.");
+                        return;
+                    }
                     for (const int proxyID : {group->landing_proxy_id, group->front_proxy_id}) {
                         const auto proxyEnt = proxyID >= 0 ? getProfile(proxyID) : nullptr;
                         if (proxyEnt == nullptr) continue;
@@ -277,10 +282,10 @@ namespace Configs {
                 const auto entHopIDs = unwrapChain(ctx.ent->id);
                 for (int hopID : entHopIDs) usedProfileIDs << hopID;
                 auto entGroupProxyIDs = ctx.ent->type == "autoselector"
-                                            ? memberGroupProxyIDs(PlanAutoSelector(ctx.ent).build)
+                                            ? memberGroupProxyIDs(selectorPlan(ctx, ctx.ent).build)
                                             : groupProxyIDs(ctx.ent->gid);
                 if (const auto selectorHop = chainSelectorHop(ctx.ent); selectorHop != nullptr)
-                    entGroupProxyIDs << memberGroupProxyIDs(PlanAutoSelector(selectorHop).build);
+                    entGroupProxyIDs << memberGroupProxyIDs(selectorPlan(ctx, selectorHop).build);
                 for (int proxyID : entGroupProxyIDs) usedProfileIDs << proxyID;
                 int auxSuffix = 0;
                 for (int endpointID : routeChain->endpointProfileIDs) {

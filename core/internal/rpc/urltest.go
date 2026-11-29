@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"ThroneCore/gen"
+	"ThroneCore/internal/netmon"
 	"ThroneCore/internal/probe"
 )
 
@@ -31,6 +32,9 @@ func (s *server) Test(ctx context.Context, in *gen.TestReq) (*gen.TestResp, erro
 		testCtx = probe.LiveInstance(testCtx)
 	}
 
+	outage, stopWatch := probe.WatchOutage(netmon.Monitor())
+	defer stopWatch()
+
 	// A muxed config needs a warm connection; the live instance already is one.
 	twice := !in.GetTestCurrent()
 	results := probe.BatchURLTest(testCtx, env.Box, env.Tags, in.GetUrl(),
@@ -44,11 +48,16 @@ func (s *server) Test(ctx context.Context, in *gen.TestReq) (*gen.TestResp, erro
 			errStr = data.Error.Error()
 		}
 		failed[env.Tags[idx]] = errStr != ""
-		res = append(res, &gen.URLTestResp{
+		result := &gen.URLTestResp{
 			OutboundTag: To(env.Tags[idx]),
 			LatencyMs:   To(int32(data.Duration.Milliseconds())),
 			Error:       To(errStr),
-		})
+		}
+		res = append(res, result)
+		if errStr != "" && !errors.Is(data.Error, probe.ErrTestAborted) && !errors.Is(data.Error, context.Canceled) &&
+			outage.Overlaps(data.Started, data.Finished) {
+			result.Inconclusive = To(true)
+		}
 	}
 
 	out := &gen.TestResp{Results: res}

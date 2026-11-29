@@ -11,10 +11,13 @@
 #include "include/stats/traffic/TrafficLooper.hpp"
 #include "include/database/DatabaseManager.h"
 #include "include/database/ProfilesRepo.h"
+#include "include/database/RoutesRepo.h"
 #include "include/database/SettingsRepo.h"
+#include "include/global/RunningProfiles.hpp"
 #include "include/global/Utils.hpp"
 #include "include/global/ExitLookup.hpp"
 #include "include/ui/setting/ThemeManager.hpp"
+#include "include/ui/utils/ItemViewFit.h"
 #include "include/ui/utils/ServiceCheckHtml.h"
 #include "include/ui/utils/ServiceIcons.h"
 #include "include/ui/widget/LiveChart.h"
@@ -111,8 +114,7 @@ RuntimeStatsWidget::RuntimeStatsWidget(QWidget* parent) : QWidget(parent), ui(ne
     ui->rootGrid->setRowStretch(0, 1);
     ui->processLayout->setStretch(1, 1);
     // Without this the slack spreads over the label columns too, stranding each value far from its caption.
-    ui->formRunning->setColumnStretch(1, 1);
-    ui->formRunning->setColumnStretch(3, 1);
+    for (const int valueColumn : {1, 3, 5}) ui->formRunning->setColumnStretch(valueColumn, 1);
 
     const QList<LiveChartRow> processRows{
         LiveChartRow{QStringLiteral("throne"), QStringLiteral("Throne"), {}, kRuntimeThroneColor, 0, true},
@@ -131,6 +133,7 @@ RuntimeStatsWidget::RuntimeStatsWidget(QWidget* parent) : QWidget(parent), ui(ne
     // A lookup service's answer: as AutoText a tag in it would render as HTML.
     ui->vOutIp->setTextFormat(Qt::PlainText);
     ui->vCountry->setTextFormat(Qt::PlainText);
+    ui->vRoute->setTextFormat(Qt::PlainText);
     // Rich text built by ServiceCheckHtml::ipKind, which escapes everything it did not write itself.
     ui->vServices->setTextFormat(Qt::RichText);
     ui->vServices->setWordWrap(true);
@@ -148,6 +151,7 @@ RuntimeStatsWidget::RuntimeStatsWidget(QWidget* parent) : QWidget(parent), ui(ne
 
     ui->groupEndpoints->setVisible(false);
     auto* endpoints = ui->endpointsTable;
+    endpoints->setItemDelegate(new ItemViewFit::Delegate(endpoints));
     endpoints->verticalHeader()->setVisible(false);
     endpoints->setEditTriggers(QAbstractItemView::NoEditTriggers);
     endpoints->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -302,6 +306,7 @@ void RuntimeStatsWidget::refreshLive() {
     const qint64 nowSecs = QDateTime::currentSecsSinceEpoch();
     if (cfgName.isEmpty()) {
         ui->vCfgName->setText(tr("No active config"));
+        ui->vRoute->setText(QStringLiteral("—"));
         ui->vOutIp->setText(QStringLiteral("—"));
         ui->vCountry->setText(QStringLiteral("—"));
         ui->vPing->setText(QStringLiteral("—"));
@@ -309,6 +314,7 @@ void RuntimeStatsWidget::refreshLive() {
         egressSnapshotDone_ = false;
     } else {
         ui->vCfgName->setText(cfgName);
+        ui->vRoute->setText(Configs::dataManager->routesRepo->GetRouteProfileName(Configs::ActiveRouteId()).value_or(QStringLiteral("—")));
         if (cfgName != lastProbedConfig_) {
             lastProbedConfig_ = cfgName;
             egressSnapshotDone_ = false;
@@ -329,18 +335,14 @@ void RuntimeStatsWidget::refreshLive() {
     if (!connBusy_.exchange(true)) {
         QPointer<RuntimeStatsWidget> self(this);
         runOnNewThread([self]() {
-            const auto conns = API::defaultClient->QueryConnections();
-            int tcp = 0, udp = 0, total = 0;
-            for (const auto& c : conns.active) {
-                ++total;
-                const QString net = QString::fromStdString(c.network.value());
-                if (net == QStringLiteral("tcp")) ++tcp;
-                else if (net == QStringLiteral("udp")) ++udp;
-            }
-            runOnUiThread([self, tcp, udp, total]() {
+            bool ok = false;
+            const auto count = API::defaultClient->QueryConnectionCount(&ok);
+            const int tcp = count.tcp.value_or(0);
+            const int udp = count.udp.value_or(0);
+            runOnUiThread([self, tcp, udp]() {
                 if (!self) return;
                 self->ui->vConns->setText(
-                    RuntimeStatsWidget::tr("%1 active   ·   %2 TCP   ·   %3 UDP").arg(total).arg(tcp).arg(udp));
+                    RuntimeStatsWidget::tr("%1 active   ·   %2 TCP   ·   %3 UDP").arg(tcp + udp).arg(tcp).arg(udp));
                 self->connBusy_.store(false);
             });
         });
@@ -497,8 +499,9 @@ void RuntimeStatsWidget::probeEgress() {
             if (ok && !res.results.empty()) {
                 const int lat = res.results[0].latency_ms.value();
                 const auto vpnText = lat > 0 ? QString() : Stats::LiveVpnConnectOkText();
-                pingText = lat > 0 ? QStringLiteral("%1 ms").arg(lat)
-                                   : (vpnText.isEmpty() ? RuntimeStatsWidget::tr("Unavailable") : vpnText);
+                const auto failed = res.results[0].inconclusive.value() ? RuntimeStatsWidget::tr("Unknown")
+                                                                        : RuntimeStatsWidget::tr("Unavailable");
+                pingText = lat > 0 ? QStringLiteral("%1 ms").arg(lat) : (vpnText.isEmpty() ? failed : vpnText);
             } else {
                 pingText = RuntimeStatsWidget::tr("N/A");
             }

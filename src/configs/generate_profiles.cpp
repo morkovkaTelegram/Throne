@@ -5,7 +5,6 @@
 #include "include/configs/common/Protocols.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/utils.h"
-#include "include/configs/outbounds/tor.h"
 #include "include/global/Configs.hpp"
 
 #include <QApplication>
@@ -154,27 +153,7 @@ namespace Configs {
             if (const auto parsed = portText.toInt(); parsed > 0 && parsed <= 65535) port = parsed;
         }
 
-    } // namespace
-
-    namespace gen {
-
-        // Tor outranks WARP; either one wraps the selected server and takes the "proxy" tag.
-        bool torExit() { return dataManager->settingsRepo->enable_tor; }
-
-        bool exitWrapperOn() { return torExit() || dataManager->settingsRepo->enable_warp; }
-
-        std::shared_ptr<Profile> getWarpProfile() {
-            const auto &settings = *dataManager->settingsRepo;
-            if (torExit()) {
-                auto torProfile = std::make_shared<Profile>();
-                torProfile->type = "tor";
-                torProfile->name = "Tor";
-                torProfile->id = warpProfileID;
-                torProfile->outbound = std::make_shared<tor>();
-                torProfile->outbound->name = "Tor";
-                return torProfile;
-            }
-
+        std::shared_ptr<Profile> warpExitProfile(const SettingsValues &settings) {
             auto warpProfile = std::make_shared<Profile>();
             warpProfile->name = "warp";
             warpProfile->id = warpProfileID;
@@ -237,6 +216,36 @@ namespace Configs {
 
             warpProfile->outbound = outbound;
             return warpProfile;
+        }
+
+    } // namespace
+
+    namespace gen {
+
+        ExitThrough activeExit() { return ExitOf(dataManager->settingsRepo->exit_through); }
+
+        bool exitWrapperOn() { return activeExit() != ExitThrough::Server; }
+
+        std::shared_ptr<Profile> exitProfile(QString *error) {
+            const auto &settings = *dataManager->settingsRepo;
+            std::shared_ptr<Profile> profile;
+            QString refusal;
+            switch (activeExit()) {
+                case ExitThrough::Server:
+                    break;
+                case ExitThrough::Warp:
+                    if (WarpConfigured(settings.warp_mode)) profile = warpExitProfile(settings);
+                    else refusal = "WARP is enabled but its config has not been generated. Please generate the WARP config first in Routing Settings.";
+                    break;
+            }
+            if (error != nullptr) *error = refusal;
+            return profile;
+        }
+
+        QString exitError() {
+            QString error;
+            exitProfile(&error);
+            return error;
         }
 
         // ------------------------------------------------------- prerequisites

@@ -1,7 +1,11 @@
 #include "include/database/SettingsRepo.h"
 #include "NkrVersion.h"
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QRegularExpression>
 #include <QUuid>
 
+#include "include/configs/ExitThrough.h"
 #include "include/database/SettingsSchema.h"
 #include "include/global/Utils.hpp"
 #include "include/global/Validation.hpp"
@@ -33,6 +37,10 @@ namespace Configs {
         auto query = db.query("SELECT key, value FROM settings");
         if (!query) return;
 
+        bool legacyWarp = false;
+        bool legacyExclude = false;
+        bool legacyExcludeOn = false;
+        QStringList legacyExcludeKeywords;
         while (query->executeStep()) {
             const QString key = QString::fromStdString(query->getColumn(0).getText());
             std::string raw = query->getColumn(1).getText();
@@ -48,8 +56,38 @@ namespace Configs {
                 remote_dns_disable_ipv6 = str == "ipv4_only";
                 continue;
             }
+            // Before exit_through, WARP was a switch of its own.
+            if (key == "enable_warp") {
+                legacyWarp = str == "true" || str == "1";
+                continue;
+            }
+            // Log exclusion was a switch plus keywords and patterns; only the pattern list remains.
+            if (key == "log_enable_exclude") {
+                legacyExclude = true;
+                legacyExcludeOn = str == "true" || str == "1";
+                continue;
+            }
+            if (key == "log_exclude_keyword") {
+                for (const auto &item : QJsonDocument::fromJson(str.toUtf8()).array()) legacyExcludeKeywords << item.toString();
+                continue;
+            }
             if (const auto *entry = SettingsSchema::Find(key)) SettingsSchema::Parse(*this, *entry, str);
         }
+        if (legacyExclude) {
+            QStringList patterns;
+            if (legacyExcludeOn) {
+                for (const auto &keyword : legacyExcludeKeywords) {
+                    if (!keyword.isEmpty()) patterns << QRegularExpression::escape(keyword);
+                }
+                for (const auto &pattern : log_exclude_regex) {
+                    if (!pattern.trimmed().isEmpty()) patterns << pattern;
+                }
+            }
+            log_exclude_regex = patterns;
+        }
+        if (!stored.contains(QStringLiteral("exit_through")) && legacyWarp) exit_through = ExitValue(ExitThrough::Warp);
+        // An exit this version lacks reads as the selected profile, and the row is rewritten.
+        exit_through = ExitValue(ExitOf(exit_through));
         // Builds before 1.2.1 saved the translated interval label ("5 мин.", "۱۰ دقیقه"), which the core rejects.
         if (!Validation::Duration(ntp_interval).isEmpty()) {
             QString minutes;
@@ -59,7 +97,9 @@ namespace Configs {
             ntp_interval = minutes.isEmpty() ? QStringLiteral("30m") : minutes + u'm';
         }
         // Retired keys nothing writes back; the DNS ones would otherwise keep overriding the migrated flags on every load.
-        db.exec("DELETE FROM settings WHERE key IN ('direct_dns_strategy', 'remote_dns_strategy', 'log_auto_scroll', 'simple_mode')");
+        db.exec("DELETE FROM settings WHERE key IN ('direct_dns_strategy', 'remote_dns_strategy', 'log_auto_scroll', 'simple_mode', "
+                "'enable_tor', 'enable_warp', 'disable_traffic_stats', 'log_enable_include', 'log_include_keyword', "
+                "'log_include_regex', 'log_enable_exclude', 'log_exclude_keyword')");
     }
 
     std::vector<std::pair<QString, std::string>> SettingsRepo::serializeAll() const {

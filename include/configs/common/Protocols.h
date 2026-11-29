@@ -52,7 +52,7 @@ namespace Configs::Protocols {
     // Editor type-list order.
     std::span<const ProtocolInfo> All();
 
-    // Exact id or alias; nullptr for "", unknown types, "tor" and the custom subtypes.
+    // Exact id or alias; nullptr for "", unknown types and the custom subtypes.
     const ProtocolInfo *Find(QStringView type);
 
     bool Is(QStringView type, Flag flag);

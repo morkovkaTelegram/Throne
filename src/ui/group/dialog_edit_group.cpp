@@ -59,12 +59,12 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
 
     const auto &routesRepo = Configs::dataManager->routesRepo;
     const auto globalRoute = routesRepo->GetRouteProfile(Configs::dataManager->settingsRepo->current_route_id);
-    ui->route->addItem(globalRoute != nullptr ? tr("Default (%1)").arg(globalRoute->name) : tr("Default"), QVariant(-1));
+    ui->route->addItem(globalRoute != nullptr ? tr("Global (%1)").arg(globalRoute->name) : tr("Global"), QVariant(-1));
     for (const auto &route : routesRepo->GetAllRouteProfiles()) {
         const bool owned = ent->id >= 0 && route->source_gid == ent->id;
         ui->route->addItem(owned ? tr("%1 (from this subscription)").arg(route->name) : route->name, QVariant(route->id));
     }
-    // A dangling id builds with the global routing profile, so it shows as Default.
+    // A dangling id builds with the global routing profile, so it shows as Global.
     ui->route->setCurrentIndex(std::max(0, ui->route->findData(QVariant(ent->route_id))));
     subOptions = ent->sub_options;
     endpoint = ent->endpoint;
@@ -105,7 +105,7 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
         auto group = Configs::dataManager->groupsRepo->GetGroup(groupID);
         if (!group) continue;
         const QString prefix = "[" + group->name + "] ";
-        for (int profileID : group->profiles) {
+        for (int profileID : group->DisplayedProfiles()) {
             if (selectorIDs.contains(profileID)) continue;
             auto it = idToName.constFind(profileID);
             if (it == idToName.constEnd()) continue;
@@ -228,6 +228,7 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
         QStringList links;
         auto profiles = Configs::dataManager->profilesRepo->GetProfileBatch(ent->Profiles());
         for (const auto &profile: profiles) {
+            if (profile->outbound->invalid) continue;
             auto link = profile->outbound->ExportToLink();
             if (link.isEmpty()) link = profile->outbound->ExportJsonLink();
             links += link;
@@ -239,7 +240,7 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
         QStringList links;
         auto profiles = Configs::dataManager->profilesRepo->GetProfileBatch(ent->Profiles());
         for (const auto &profile: profiles) {
-            links += profile->outbound->ExportJsonLink();
+            if (!profile->outbound->invalid) links += profile->outbound->ExportJsonLink();
         }
         QApplication::clipboard()->setText(links.join("\n"));
         MessageBoxInfo(software_name, tr("Copied"));

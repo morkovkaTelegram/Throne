@@ -73,7 +73,7 @@ namespace RemoteApi::RouterImpl {
 
     // A result this request's own test produced counts even under max_age 0.
     bool resultCounts(const Configs::Profile &profile, qint64 requestedAt, qint64 maxAge) {
-        if (profile.latency_at <= 0) return false;
+        if (profile.latency_at <= 0 || !profile.HasLatencyResult()) return false;
         return profile.latency_at >= requestedAt || requestedAt - profile.latency_at < maxAge;
     }
 
@@ -174,7 +174,8 @@ namespace RemoteApi::RouterImpl {
         if (profileId == Stats::DIRECT_STAT_PROFILE_ID) return QStringLiteral("Direct");
         if (const auto name = metaNames.value(profileId); !name.isEmpty()) return name;
         if (const auto profile = Configs::dataManager->profilesRepo->GetProfile(profileId)) return profileDisplayName(*profile);
-        if (profileId == Configs::warpProfileID) return QStringLiteral("built-in WARP");
+        if (const auto exit = Configs::ExitOfProfileID(profileId); exit != Configs::ExitThrough::Server)
+            return QStringLiteral("%1 exit").arg(Configs::ExitName(exit));
         return {};
     }
 }
@@ -482,7 +483,7 @@ namespace RemoteApi {
         const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
         if (group == nullptr) return profiles;
         QSet<int> seen;
-        for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(group->Profiles())) {
+        for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(group->DisplayedProfiles())) {
             if (seen.contains(profile->id)) continue;
             seen.insert(profile->id);
             if (nameFilter.match(RouterImpl::profileDisplayName(*profile)).hasMatch()) profiles.append(profile);
@@ -534,7 +535,7 @@ namespace RemoteApi {
     QJsonObject Router::profileJson(const std::shared_ptr<Configs::Profile> &profile) const {
         const auto running = engine_->runningSnapshot();
         int latency = profile->latency;
-        if (latency < 0 && latency != Configs::kLatencyConnectOnly) latency = -1;
+        if (profile->IsUnavailable()) latency = -1;
         return {
             {"id", profile->id},
             {"group", profile->gid},

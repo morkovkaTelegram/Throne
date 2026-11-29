@@ -111,8 +111,8 @@ void MainWindow::on_menu_pin_triggered() {
     }
     Configs::dataManager->groupsRepo->Save(group);
     refresh_proxy_list({}, true);
-    // They wait at the top of the unpinned rows until a kept sort places them.
-    if (!unpinned.isEmpty()) Configs::RepositionLater(QHash<int, QList<int>>{{group->id, unpinned}}, Configs::SortInput::Membership);
+    // Older versions kept pins at the head of a sorted list, outside the sort; a full sort places them.
+    if (!unpinned.isEmpty() && group->KeepsSorted()) Configs::ResortLater(group->id);
 }
 
 void MainWindow::on_menu_delete_repeat_triggered() {
@@ -121,7 +121,8 @@ void MainWindow::on_menu_delete_repeat_triggered() {
 
     // Duplicates are positional: one id can own several rows, and distinct ids can share a config (#1775).
     const auto groupIds = group->Profiles();
-    const auto groupProfiles = Configs::dataManager->profilesRepo->GetProfileBatch(groupIds);
+    // In the order shown, so the topmost row of each set of duplicates stays.
+    const auto groupProfiles = Configs::dataManager->profilesRepo->GetProfileBatch(group->DisplayedProfiles());
 
     QList<std::shared_ptr<Configs::Profile>> uniq;
     Configs::ProfileFilter::Uniq(groupProfiles, uniq, false);
@@ -203,6 +204,7 @@ void MainWindow::on_menu_copy_links_triggered() {
     QStringList links;
     auto ents = Configs::dataManager->profilesRepo->GetProfileBatch(entIDs);
     for (const auto &ent: ents) {
+        if (ent->outbound->invalid) continue;
         auto link = ent->outbound->ExportToLink();
         if (link.isEmpty()) link = ent->outbound->ExportJsonLink();
         links += link;
@@ -217,7 +219,7 @@ void MainWindow::on_menu_copy_links_nkr_triggered() {
     QStringList links;
     auto ents = Configs::dataManager->profilesRepo->GetProfileBatch(entIDs);
     for (const auto &ent: ents) {
-        links += ent->outbound->ExportJsonLink();
+        if (!ent->outbound->invalid) links += ent->outbound->ExportJsonLink();
     }
     if (links.length() == 0) return;
     QApplication::clipboard()->setText(links.join("\n"));
@@ -350,6 +352,11 @@ void MainWindow::display_qr_link(bool nkrFormat) {
     };
 
     auto ent = Configs::dataManager->profilesRepo->GetProfile(ents.first());
+    if (ent->outbound->invalid) {
+        MessageBoxWarning(ent->outbound->DisplayTypeAndName(),
+                          QCoreApplication::translate("Validation", "Unsupported profile type \"%1\".").arg(ent->type));
+        return;
+    }
     auto link = ent->outbound->ExportToLink();
     auto link_deep = ent->outbound->ExportJsonLink();
     auto w = new W(link, link_deep, nkrFormat || link.isEmpty());
@@ -603,9 +610,9 @@ QList<int> MainWindow::get_selected_or_group() {
     QList<int> profileIDs;
     if (selected_or_group > 0) {
         profileIDs = get_now_selected_list();
-        if (profileIDs.isEmpty() && selected_or_group == 2) profileIDs = Configs::dataManager->groupsRepo->CurrentGroup()->Profiles();
+        if (profileIDs.isEmpty() && selected_or_group == 2) profileIDs = Configs::dataManager->groupsRepo->CurrentGroup()->DisplayedProfiles();
     } else {
-        profileIDs = Configs::dataManager->groupsRepo->CurrentGroup()->Profiles();
+        profileIDs = Configs::dataManager->groupsRepo->CurrentGroup()->DisplayedProfiles();
     }
     return profileIDs;
 }
@@ -665,11 +672,16 @@ void MainWindow::selectProfileRows(const QList<int> &rows) {
     const bool autoScroll = view->hasAutoScroll();
     view->setAutoScroll(false);
 
+    // One range per run of adjacent rows: selectedRows() is quadratic in the number of ranges.
+    auto sorted = rows;
+    std::ranges::sort(sorted);
+    const int lastColumn = profilesFilterModel->columnCount() - 1;
     QItemSelection selection;
-    for (int row : rows) {
-        QModelIndex left  = profilesFilterModel->index(row, 0);
-        QModelIndex right = profilesFilterModel->index(row, profilesFilterModel->columnCount() - 1);
-        selection.select(left, right);
+    for (qsizetype first = 0; first < sorted.size();) {
+        qsizetype last = first;
+        while (last + 1 < sorted.size() && sorted[last + 1] <= sorted[last] + 1) ++last;
+        selection.select(profilesFilterModel->index(sorted[first], 0), profilesFilterModel->index(sorted[last], lastColumn));
+        first = last + 1;
     }
     view->selectionModel()->select(selection, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     view->selectionModel()->setCurrentIndex(profilesFilterModel->index(rows.first(), 0), QItemSelectionModel::NoUpdate);

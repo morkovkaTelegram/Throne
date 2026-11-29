@@ -14,14 +14,16 @@ on:
         default: false
 env:
   # Every job's Go, and the golang image the Dockerfile builds thronectl with. The legacy builds use MetaCubeX's Go 1.26.
-  GO_VERSION: "1.27.3"
+  GO_VERSION: "1.27.4"
   PROTOC_VERSION: "36.2"
   # throneproj/cronet-go commit whose Chromium toolchain builds the Linux core.
-  CRONET_GO_REF: "2ee86b72426042457b8eb879ab32296f5752bf2f"
+  CRONET_GO_REF: "a95ae18edac8608c1b9ba8584344c04b2933e513"
   # thronectl's source for the Linux zips and packages, the Docker image and the tests; the commit must be pushed to
   # throneproj/Throne-api.
   # A THRONE_API_REF repository variable overrides it.
-  THRONE_API_REF: ${{ vars.THRONE_API_REF || 'b5758e3ca341aab6d4124aedc4d04845ca1ab069' }}
+  THRONE_API_REF: ${{ vars.THRONE_API_REF || '0883d8f8212de7b7e0408b49cb66297b80b4267d' }}
+  # Part of the Qt archive cache keys: bump it whenever throneproj/buildqt republishes a Qt_<version> release.
+  QT_BUILD_REV: "1"
 jobs:
   lint:
     permissions:
@@ -49,7 +51,7 @@ jobs:
       - name: Install lupdate
         uses: jurplel/install-qt-action@v4.5.0
         with:
-          version: "6.12.0"
+          version: "6.12.1"
           archives: qtbase qtdeclarative qttools icu
           install-deps: false
           cache: true
@@ -207,27 +209,67 @@ jobs:
           path: deployment/android/ThroneCore.aar
           if-no-files-found: error
           compression-level: 0
+  # The dashboard bundles Noto Color Emoji (5.7 MB of its 8.2 MB) for the flags Windows can't draw. Other emoji fall
+  # back to the system font, so only the flags are kept.
+  dashboard:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checking out the web dashboard
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: SagerNet/sing-box-dashboard
+          ref: gh-pages
+          path: dashboard
+      - name: Cutting the emoji font down to flags
+        run: |
+          shopt -s nullglob
+          fonts=(dashboard/assets/noto-color-emoji-*.woff2)
+          [ ${#fonts[@]} -gt 0 ] || echo "::warning::The web dashboard no longer bundles noto-color-emoji; nothing was cut down"
+          # Regional indicators, the flag emoji, and the parts of the tag and ZWJ flag sequences.
+          # lxml is what lets pyftsubset cut the font's SVG table.
+          for font in "${fonts[@]}"; do
+            if pipx run --spec 'fonttools[woff,lxml]==4.68.0' pyftsubset "$font" --output-file="$font.flags" --flavor=woff2 \
+                --layout-features='*' --unicodes='U+1F1E6-1F1FF,U+1F3F3,U+1F3F4,U+1F3C1,U+1F6A9,U+1F38C,U+E0020-E007F,U+200D,U+FE0F,U+2620,U+26A7,U+1F308'; then
+              mv "$font.flags" "$font"
+            else
+              rm -f "$font.flags"
+              echo "::warning::Cutting $font down to flags failed; the full font ships"
+            fi
+          done
+          # cmake globs res/dashboard at configure time and silently ships nothing if it is empty.
+          test -f dashboard/index.html
+      - name: Uploading Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Dashboard-${{ github.sha }}
+          path: dashboard
+          if-no-files-found: error
   build-cpp:
     permissions:
       contents: read
     needs:
       - lint
       - build-go
+      - dashboard
     strategy:
       matrix:
         include:
-          - platform: windows-latest
-            qt_version: "6.12.0"
+          # x64/x86 stay on VS 2022 (MSVC 14.44), the toolset buildqt builds Qt with: MSVC 14.52 on windows-latest put AVX
+          # instructions into SSE2 code, and the build crashed at startup on CPUs without AVX (#2175).
+          - platform: windows-2022
+            qt_version: "6.12.1"
             target: x64
             dest_suffix: windows-amd64
             common: windows-amd64
             launcher: sccache
           - platform: windows-11-arm
-            qt_version: "6.12.0"
+            qt_version: "6.12.1"
             target: arm64
             dest_suffix: windows-arm64
             common: windows-arm64
-            launcher: ""
+            launcher: sccache
           # The bundled-Qt linux-amd64 and linux-arm64 builds are build-cpp-manylinux's.
           - platform: ubuntu-22.04
             qt_version: "6.2.0"
@@ -242,14 +284,14 @@ jobs:
             common: linux-arm64
             launcher: ccache
           - platform: macos-latest
-            qt_version: "6.12.0"
+            qt_version: "6.12.1"
             osx_target: "14.4"
             target: x86_64
             dest_suffix: darwin-amd64
             common: darwin-amd64
             launcher: ccache
           - platform: macos-latest
-            qt_version: "6.12.0"
+            qt_version: "6.12.1"
             osx_target: "14.4"
             target: arm64
             dest_suffix: darwin-arm64
@@ -262,7 +304,7 @@ jobs:
             dest_suffix: darwinlegacy-amd64
             common: darwinlegacy-amd64
             launcher: ccache
-          - platform: windows-latest
+          - platform: windows-2022
             qt_version: "6.2.13"
             target: x64
             dest_suffix: windowslegacy-amd64
@@ -285,23 +327,12 @@ jobs:
     steps:
       - name: Checking out sources
         uses: actions/checkout@v7.0.1
-      - &checkout-dashboard
-        name: Checking out the web dashboard
-        uses: actions/checkout@v7.0.1
+      - &download-dashboard
+        name: Downloading the web dashboard
+        uses: actions/download-artifact@v8.0.2
         with:
-          repository: SagerNet/sing-box-dashboard
-          ref: gh-pages
-          path: dashboard-src
-      - &bundle-dashboard
-        name: Bundling the web dashboard
-        shell: bash
-        run: |
-          # Read-only pack files make this flaky on Windows; cmake filters .git out anyway.
-          rm -rf dashboard-src/.git || true
-          cp -R dashboard-src/. res/dashboard/
-          # cmake globs res/dashboard at configure time and silently ships nothing if it
-          # is empty, so fail here instead of releasing a build without the dashboard.
-          test -f res/dashboard/index.html
+          name: Dashboard-${{ github.sha }}
+          path: res/dashboard
       # What ilammy/msvc-dev-cmd did: export the environment vcvarsall.bat sets up to the later steps.
       - name: Install MSVC compiler
         if: contains( matrix.platform, 'windows' )
@@ -353,7 +384,7 @@ jobs:
           path: |
             qt.7z
             openssl.7z
-          key: WinQt-${{ matrix.qt_version }}-${{ matrix.target }}
+          key: WinQt-${{ matrix.qt_version }}-${{ matrix.target }}-${{ env.QT_BUILD_REV }}
       - name: Windows - Download Qt and OpenSSL
         shell: bash
         if: contains( matrix.platform, 'windows' ) && steps.cache-winqt.outputs.cache-hit != 'true'
@@ -420,16 +451,17 @@ jobs:
     needs:
       - lint
       - build-go
+      - dashboard
     strategy:
       matrix:
         include:
           - platform: ubuntu-24.04
-            qt_version: "6.12.0"
+            qt_version: "6.12.1"
             target: x86_64
             dest_suffix: linux-amd64
             common: linux-amd64
           - platform: ubuntu-24.04-arm
-            qt_version: "6.12.0"
+            qt_version: "6.12.1"
             target: aarch64
             dest_suffix: linux-arm64
             common: linux-arm64
@@ -445,8 +477,7 @@ jobs:
     steps:
       - name: Checking out sources
         uses: actions/checkout@v7.0.1
-      - *checkout-dashboard
-      - *bundle-dashboard
+      - *download-dashboard
       # Throne's CMakeLists needs X11 and xcb, Qt6Gui's config OpenGL, and the link resolves libQt6Gui's libxkbcommon;
       # cmake, patchelf and binutils come with the image. EL8's ninja-build 1.8 can't read CMake 4's multi-output rules.
       - name: Installing the build dependencies
@@ -466,7 +497,7 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: qt.tar.xz
-          key: LinuxQt-${{ matrix.qt_version }}-${{ matrix.target }}
+          key: LinuxQt-${{ matrix.qt_version }}-${{ matrix.target }}-${{ env.QT_BUILD_REV }}
       - name: Download Qt
         if: steps.cache-qt.outputs.cache-hit != 'true'
         run: curl -fLo qt.tar.xz https://github.com/throneproj/buildqt/releases/download/Qt_${{ matrix.qt_version }}/Qt_${{ matrix.qt_version }}_linux_${{ matrix.target }}.tar.xz

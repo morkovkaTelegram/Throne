@@ -1,12 +1,21 @@
 #include "include/ui/mainwindow.h"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 
 #include <QApplication>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QHeaderView>
+#include <QLabel>
+#include <QListWidget>
+#include <QPushButton>
 #include <QScrollBar>
+#include <QSet>
 #include <QTimer>
 #include <QToolButton>
+#include <QVBoxLayout>
 
 #include "include/api/RPC.h"
 #include "include/database/GroupsRepo.h"
@@ -26,6 +35,20 @@
 #include "include/ui/utils/ProfilesTableModel.h"
 #include "include/ui/widget/LiveChart.h"
 #include "include/ui/widget/StartStopButton.hpp"
+
+namespace {
+    struct RunningContext {
+        QString groupName;
+        QString detail;
+    };
+
+    // The detail is the VPN endpoint's exit state while it reports one, else the exit country.
+    RunningContext runningContextOf(const Configs::Profile *running, const QString &vpnExitState) {
+        if (running == nullptr) return {};
+        const auto group = Configs::dataManager->groupsRepo->GetGroup(running->gid);
+        return {group != nullptr ? group->name : QString(), vpnExitState.isEmpty() ? running->runningCountryInfo : vpnExitState};
+    }
+}
 
 // Mirrors the language switch in main.cpp; QLocale() alone follows the system, not an explicit setting.
 bool MainWindow::usesTightLabels() const {
@@ -80,23 +103,44 @@ void MainWindow::UpdateDataView(bool force)
     lastUpdatedMs.store(QDateTime::currentMSecsSinceEpoch());
 }
 
-void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles)
+void MainWindow::testPanelSeeded(Engine::TestKind kind, int totalProfiles, const QList<int> &profileIds)
 {
+    int column = -1;
     switch (kind) {
         case Engine::TestKind::Latency:
             dataViewHtmlGenerator_.seedLatencyTest(DataViewHtmlGenerator::LatencyTestPanelState::Kind::Url, totalProfiles);
+            column = ProfilesTableModel::ColLatency;
             break;
         case Engine::TestKind::Ip:
             dataViewHtmlGenerator_.seedLatencyTest(DataViewHtmlGenerator::LatencyTestPanelState::Kind::Ip, totalProfiles);
+            column = ProfilesTableModel::ColExitIP;
             break;
         case Engine::TestKind::Service:
             dataViewHtmlGenerator_.seedLatencyTest(DataViewHtmlGenerator::LatencyTestPanelState::Kind::Service, totalProfiles);
+            column = ProfilesTableModel::ColExitIP;
             break;
         case Engine::TestKind::Speed:
             dataViewHtmlGenerator_.seedSpeedTest(totalProfiles);
+            column = ProfilesTableModel::ColSpeed;
             break;
     }
     runOnUiThread([this] { ui->menu_stop_testing->setEnabled(true); });
+    if (column < 0) return;
+    runOnUiThread([this, kind, column, profileIds] {
+        QSet<int> groups;
+        for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(profileIds)) groups.insert(profile->gid);
+        bool currentChanged = false;
+        for (int gid : groups) {
+            const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
+            if (!group || (group->visible_columns & (1 << column))) continue;
+            // Service icons show in the Exit IP column only while the group includes them.
+            if (kind == Engine::TestKind::Service && !group->show_services) continue;
+            group->visible_columns |= 1 << column;
+            Configs::dataManager->groupsRepo->Save(group);
+            currentChanged |= gid == Configs::dataManager->settingsRepo->current_group;
+        }
+        if (currentChanged) refresh_proxy_list_column_size();
+    });
 }
 
 void MainWindow::testProgressed()
@@ -166,15 +210,12 @@ void MainWindow::refresh_auto_selector_view()
 }
 
 void MainWindow::updateLogFilterFields() {
+    // Validated and compiled here, so the log thread neither compiles it nor warns on every line about an invalid pattern.
+    QRegularExpression hide(Configs::dataManager->settingsRepo->log_exclude_regex.join("|"));
+    if (hide.isValid()) hide.optimize();
+    else hide = QRegularExpression();
     QMutexLocker locker(&logMutex);
-    includeKeywords.clear();
-    excludeKeywords.clear();
-    for (const auto& inKeyword : Configs::dataManager->settingsRepo->log_include_keyword) includeKeywords.append(inKeyword);
-    for (const auto& exKeyword : Configs::dataManager->settingsRepo->log_exclude_keyword) excludeKeywords.append(exKeyword);
-    includeCombined.setPattern(Configs::dataManager->settingsRepo->log_include_regex.join("|"));
-    excludeCombined.setPattern(Configs::dataManager->settingsRepo->log_exclude_regex.join("|"));
-    includeCombined.optimize();
-    excludeCombined.optimize();
+    logHidePattern = hide;
 }
 
 void MainWindow::applyProfileFilters()
@@ -188,17 +229,14 @@ void MainWindow::refresh_status(const QString &traffic_update) {
     const auto* settings = Configs::dataManager->settingsRepo.get();
 
     auto refresh_speed_label = [=,this] {
-        if (settings->disable_traffic_stats) {
-            ui->label_speed->setText("");
-        }
-        else if (traffic_update_cache == "") {
+        if (traffic_update_cache == "") {
             ui->label_speed->setText(QObject::tr("Proxy: %1\nDirect: %2").arg("", ""));
         } else {
             ui->label_speed->setText(traffic_update_cache);
         }
     };
 
-    if (!traffic_update.isEmpty() && !settings->disable_traffic_stats) {
+    if (!traffic_update.isEmpty()) {
         traffic_update_cache = traffic_update;
         if (traffic_update == "STOP") {
             traffic_update_cache = "";
@@ -211,16 +249,7 @@ void MainWindow::refresh_status(const QString &traffic_update) {
     refresh_speed_label();
 
     const auto running = runningSnapshot();
-    QString group_name;
-    if (running != nullptr) {
-        auto group = Configs::dataManager->groupsRepo->GetGroup(running->gid);
-        if (group != nullptr) group_name = group->name;
-    }
-
-    const QString vpnExitState = vpnAuth()->exitStateText();
-    const QString runningDetail = vpnExitState.isEmpty()
-                                      ? (running ? running->runningCountryInfo : QString())
-                                      : vpnExitState;
+    const auto [group_name, runningDetail] = runningContextOf(running.get(), vpnAuth()->exitStateText());
 
     if (QDateTime::currentSecsSinceEpoch() - last_test_time > 2) {
         QString runningLabelText;
@@ -255,38 +284,44 @@ void MainWindow::refresh_status(const QString &traffic_update) {
         ui->label_running->setToolTip({});
     }
 
-    const auto route = Configs::dataManager->routesRepo->GetRouteProfile(Configs::ActiveRouteId());
-    const QString activeRouteName = (route && route->name != "Default") ? route->name : "";
+    refresh_tray_tooltip();
+    refresh_startstop_button();
+}
+
+// The window title stays the plain "Throne" from the .ui: this status shows in the window itself.
+void MainWindow::refresh_tray_tooltip() {
+    if (tray == nullptr) return;
+    const auto* settings = Configs::dataManager->settingsRepo.get();
+
+    const auto running = runningSnapshot();
+    const auto [group_name, runningDetail] = runningContextOf(running.get(), vpnAuth()->exitStateText());
+    const QString routeName = Configs::dataManager->routesRepo->GetRouteProfileName(Configs::ActiveRouteId()).value_or(QString());
+    const QString activeRouteName = routeName != "Default" ? routeName : "";
     const auto killSwitchState = Sys::KillSwitch::instance()->state();
     const bool killSwitchBlocking = killSwitchState == Sys::KillSwitch::State::Failed && Sys::KillSwitch::instance()->failedForIdentity();
 
-    // The window title stays the plain "Throne" from the .ui: this status shows in the window itself.
-    if (tray != nullptr) {
-        QStringList tt;
-        if (Configs::KnownAdmin().value_or(false)) tt << "[Admin]";
-        if (select_mode) tt << "[" + tr("Select") + "]";
-        if (!title_error.isEmpty()) tt << "[" + title_error + "]";
-        if (settings->spmode_vpn && !settings->spmode_system_proxy) tt << "[Tun]";
-        if (!settings->spmode_vpn && settings->spmode_system_proxy) tt << "[" + tr("System proxy") + "]";
-        if (settings->spmode_vpn && settings->spmode_system_proxy) tt << "[Tun+" + tr("System proxy") + "]";
-        if (settings->kill_switch && killSwitchState == Sys::KillSwitch::State::Armed) tt << "[" + tr("Kill switch") + "]";
-        if (settings->kill_switch && killSwitchState == Sys::KillSwitch::State::Failed) {
-            tt << "[" + (killSwitchBlocking ? tr("Kill switch is blocking traffic") : tr("Kill switch: not active")) + "]";
-        }
-        tt << software_name;
-        if (!activeRouteName.isEmpty()) {
-            tt << "[" + activeRouteName + "]";
-        }
-        if (running != nullptr) {
-            tt << running->outbound->DisplayTypeAndName() + "@" + group_name;
-            if (!runningDetail.isEmpty()) {
-                tt << runningDetail;
-            }
-        }
-        tray->setToolTip(tt.join("\n"));
+    QStringList tt;
+    if (Configs::KnownAdmin().value_or(false)) tt << "[Admin]";
+    if (select_mode) tt << "[" + tr("Select") + "]";
+    if (!title_error.isEmpty()) tt << "[" + title_error + "]";
+    if (settings->spmode_vpn && !settings->spmode_system_proxy) tt << "[Tun]";
+    if (!settings->spmode_vpn && settings->spmode_system_proxy) tt << "[" + tr("System proxy") + "]";
+    if (settings->spmode_vpn && settings->spmode_system_proxy) tt << "[Tun+" + tr("System proxy") + "]";
+    if (settings->kill_switch && killSwitchState == Sys::KillSwitch::State::Armed) tt << "[" + tr("Kill switch") + "]";
+    if (settings->kill_switch && killSwitchState == Sys::KillSwitch::State::Failed) {
+        tt << "[" + (killSwitchBlocking ? tr("Kill switch is blocking traffic") : tr("Kill switch: not active")) + "]";
     }
-
-    refresh_startstop_button();
+    tt << software_name;
+    if (!activeRouteName.isEmpty()) {
+        tt << "[" + activeRouteName + "]";
+    }
+    if (running != nullptr) {
+        tt << running->outbound->DisplayTypeAndName() + "@" + group_name;
+        if (!runningDetail.isEmpty()) {
+            tt << runningDetail;
+        }
+    }
+    tray->setToolTip(tt.join("\n"));
 }
 
 void MainWindow::refresh_startstop_button() {
@@ -370,7 +405,7 @@ void MainWindow::refresh_action_states() {
     ui->menu_resolve_selected->setEnabled(anySelected);
     ui->actionResolve_Selected_Out_IP->setEnabled(anySelected);
     ui->actionService_Check_Selected->setEnabled(anySelected);
-    ui->menu_find_settings->setEnabled(selectedRows == 1);
+    ui->menu_find_warp_endpoint->setEnabled(selectedRows == 1 && warpFinderTarget() != nullptr);
 
     const bool running = runningSnapshot() != nullptr;
     ui->actionSpeedtest_Current->setEnabled(running);
@@ -380,6 +415,8 @@ void MainWindow::refresh_action_states() {
 void MainWindow::set_traffic_lines(const QList<Stats::TrafficLine> &lines) {
     m_trafficLines = lines;
     if (trafficChart == nullptr) return;
+    const bool extras = Configs::dataManager->settingsRepo->traffic_graph_extras;
+    m_trafficFolded = false;
     QList<LiveChartRow> rows;
     int nextSlot = 1;
     for (const auto &line : lines) {
@@ -393,13 +430,16 @@ void MainWindow::set_traffic_lines(const QList<Stats::TrafficLine> &lines) {
                 break;
             case Stats::TrafficLineKind::Route:
             case Stats::TrafficLineKind::Aux:
-                row.label = line.name;
-                row.kind = line.kind == Stats::TrafficLineKind::Route ? tr("route") : tr("aux");
-                row.paletteSlot = std::min(nextSlot++, 4);
-                break;
             case Stats::TrafficLineKind::Other:
+                if (!extras) {
+                    m_trafficFolded = true;
+                    continue;
+                }
                 row.label = line.name;
+                if (line.kind == Stats::TrafficLineKind::Route) row.kind = tr("route");
+                else if (line.kind == Stats::TrafficLineKind::Aux) row.kind = tr("aux");
                 row.paletteSlot = std::min(nextSlot++, 4);
+                row.minor = true;
                 break;
             case Stats::TrafficLineKind::Direct:
                 row.label = tr("Direct");
@@ -415,30 +455,26 @@ void MainWindow::add_traffic_point(qint64 monoMs, bool coreRunning, const QVecto
                                    double proxyDown, double proxyUp, double directDown, double directUp) {
     if (trafficChart == nullptr) return;
     if (coreRunning && values.size() != m_trafficLines.size() * 2) return;
-    trafficChart->addPoint(monoMs, coreRunning, values);
-}
-
-void MainWindow::addRunMarker(qint64 monoMs, Engine::RunMarker kind, const QString &name) {
-    if (trafficChart == nullptr) return;
-    auto marker = LiveChart::Marker::Started;
-    switch (kind) {
-        case Engine::RunMarker::Started: marker = LiveChart::Marker::Started; break;
-        case Engine::RunMarker::Switched: marker = LiveChart::Marker::Switched; break;
-        case Engine::RunMarker::Stopped: marker = LiveChart::Marker::Stopped; break;
+    if (!coreRunning || !m_trafficFolded) {
+        trafficChart->addPoint(monoMs, coreRunning, values);
+        return;
     }
-    trafficChart->addMarker(monoMs, marker, name);
+    QVector<double> folded(4, std::numeric_limits<double>::quiet_NaN());
+    for (qsizetype line = 0; line < m_trafficLines.size(); ++line) {
+        const int at = m_trafficLines[line].kind == Stats::TrafficLineKind::Direct ? 2 : 0;
+        for (int k = 0; k < 2; ++k) {
+            const double v = values[line * 2 + k];
+            if (std::isnan(v)) continue;
+            double &sum = folded[at + k];
+            sum = std::isnan(sum) ? v : sum + v;
+        }
+    }
+    trafficChart->addPoint(monoMs, true, folded);
 }
 
 void MainWindow::refresh_traffic_graph_settings() {
     const auto &settings = Configs::dataManager->settingsRepo;
     if (m_trafficStatsChartAction != nullptr) m_trafficStatsChartAction->setVisible(!settings->disable_traffic_aggregation);
-    if (trafficChart == nullptr) return;
-    if (settings->disable_traffic_stats) {
-        trafficChart->setBlocked(tr("Traffic counters are disabled"),
-                                 tr("Untick “Disable traffic counters” in Basic Settings → Core → Statistics to record speeds again."));
-    } else {
-        trafficChart->setBlocked({});
-    }
 }
 
 void MainWindow::refresh_proxy_list_column_size() {
@@ -448,12 +484,15 @@ void MainWindow::refresh_proxy_list_column_size() {
     auto *hHeader = dynamic_cast<ProfilesTableFilterHeader*>(ui->profilesTableView->horizontalHeader());
     QTimer::singleShot(0, ui->profilesTableView, [=, this]() {
         // The resizeSection / scrollbar-policy changes below re-enter here via valueChanged.
-        if (m_adjustingColumns) return;
+        if (m_adjustingColumns || group != Configs::dataManager->groupsRepo->CurrentGroup()) return;
         m_adjustingColumns = true;
         QScrollBar *vBar = ui->profilesTableView->verticalScrollBar();
         const bool vBarBlocked = vBar->blockSignals(true);
         // Header signals stay live: QTableView repaints its cells from sectionResized.
         constexpr int columnCount = ProfilesTableModel::ColumnCount;
+        for (int column = 0; column < columnCount; ++column) {
+            ui->profilesTableView->setColumnHidden(column, !(group->visible_columns & (1 << column)));
+        }
         if (!group->column_width.isEmpty() && group->column_width.size() != columnCount) {
             group->column_width.clear();
         }
@@ -461,11 +500,13 @@ void MainWindow::refresh_proxy_list_column_size() {
             hHeader->setSectionResizeMode(ProfilesTableModel::ColType, QHeaderView::ResizeToContents);
             hHeader->setSectionResizeMode(ProfilesTableModel::ColAddress, QHeaderView::Stretch);
             hHeader->setSectionResizeMode(ProfilesTableModel::ColName, QHeaderView::Stretch);
-            hHeader->setSectionResizeMode(ProfilesTableModel::ColTestResult, QHeaderView::ResizeToContents);
-            hHeader->setSectionResizeMode(ProfilesTableModel::ColTraffic, QHeaderView::ResizeToContents);
+            for (int col = ProfilesTableModel::ColLatency; col < columnCount; ++col) {
+                hHeader->setSectionResizeMode(col, QHeaderView::ResizeToContents);
+            }
             // ResizeToContents only measures on-screen rows, so pin these or they jitter while scrolling.
-            for (int col : {ProfilesTableModel::ColType,
-                            ProfilesTableModel::ColTestResult, ProfilesTableModel::ColTraffic}) {
+            for (int col : {ProfilesTableModel::ColType, ProfilesTableModel::ColLatency, ProfilesTableModel::ColExitIP,
+                            ProfilesTableModel::ColSpeed, ProfilesTableModel::ColTraffic}) {
+                if (hHeader->isSectionHidden(col)) continue;
                 if (group->calculated_column_width.size() > col &&
                     group->calculated_column_width[col] > hHeader->sectionSize(col)) {
                     hHeader->setSectionResizeMode(col, QHeaderView::Fixed);
@@ -475,16 +516,19 @@ void MainWindow::refresh_proxy_list_column_size() {
             ui->profilesTableView->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
             group->clearCalculatedColumnWidth();
             for (int i = 0; i < columnCount; i++) {
-                auto size = hHeader->sectionSize(i);
+                const auto size = hHeader->isSectionHidden(i) ? 0 : hHeader->sectionSize(i);
                 hHeader->setSectionResizeMode(i, QHeaderView::Interactive);
-                hHeader->resizeSection(i, size);
+                if (size > 0) hHeader->resizeSection(i, size);
                 group->calculated_column_width << size;
             }
         } else {
             group->clearCalculatedColumnWidth();
             for (int i = 0; i < columnCount; i++) {
                 hHeader->setSectionResizeMode(i, QHeaderView::Interactive);
-                hHeader->resizeSection(i, group->column_width.at(i));
+                if (hHeader->isSectionHidden(i)) continue;
+                const int width = group->column_width.at(i);
+                if (width > 0) hHeader->resizeSection(i, width);
+                else ui->profilesTableView->resizeColumnToContents(i);
             }
             ui->profilesTableView->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         }
@@ -492,6 +536,48 @@ void MainWindow::refresh_proxy_list_column_size() {
         vBar->blockSignals(vBarBlocked);
         m_adjustingColumns = false;
     });
+}
+
+void MainWindow::editProfileColumnOrder() {
+    auto *header = static_cast<ProfilesTableFilterHeader*>(ui->profilesTableView->horizontalHeader());
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Reorder columns"));
+    auto *layout = new QVBoxLayout(&dialog);
+    layout->addWidget(new QLabel(tr("Drag the columns into the order you want."), &dialog));
+    auto *list = new QListWidget(&dialog);
+    list->setDragDropMode(QAbstractItemView::InternalMove);
+    list->setSizeAdjustPolicy(QAbstractScrollArea::AdjustToContents);
+    layout->addWidget(list);
+    const auto fill = [this, list](const QList<int> &order) {
+        list->clear();
+        for (const int column : order) {
+            auto *item = new QListWidgetItem(profilesTableModel->headerData(column, Qt::Horizontal).toString(), list);
+            item->setData(Qt::UserRole, column);
+        }
+    };
+    QList<int> order;
+    for (int visual = 0; visual < header->count(); ++visual) order << header->logicalIndex(visual);
+    fill(order);
+    const auto listedOrder = [list] {
+        QList<int> listed;
+        for (int row = 0; row < list->count(); ++row) listed << list->item(row)->data(Qt::UserRole).toInt();
+        return listed;
+    };
+    QList<int> defaults;
+    for (int column = 0; column < header->count(); ++column) defaults << column;
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    auto *restoreDefault = buttons->addButton(tr("Restore default order"), QDialogButtonBox::ResetRole);
+    const auto updateRestore = [restoreDefault, listedOrder, defaults] { restoreDefault->setEnabled(listedOrder() != defaults); };
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(restoreDefault, &QPushButton::clicked, &dialog, [fill, defaults] { fill(defaults); });
+    // A drop that QListWidget cannot move falls back to remove + insert.
+    connect(list->model(), &QAbstractItemModel::rowsMoved, &dialog, updateRestore);
+    connect(list->model(), &QAbstractItemModel::rowsInserted, &dialog, updateRestore);
+    updateRestore();
+    layout->addWidget(buttons);
+    if (dialog.exec() != QDialog::Accepted) return;
+    header->setColumnOrder(listedOrder());
 }
 
 void MainWindow::refresh_proxy_list(const QList<int>& ids, bool mayNeedReset, RefreshAnchor anchor) {
@@ -514,7 +600,7 @@ void MainWindow::refresh_proxy_list_impl(const QList<int>& ids, bool mayNeedRese
 
 void MainWindow::refresh_sort_indicator() {
     const auto group = Configs::dataManager->groupsRepo->CurrentGroup();
-    const int column = group == nullptr ? -1 : ProfilesTableModel::columnOfSort(group->sort.method);
+    const int column = group == nullptr ? -1 : ProfilesTableModel::columnOfSort(*group);
     auto *header = static_cast<ProfilesTableFilterHeader*>(ui->profilesTableView->horizontalHeader());
     if (header->setSortSection(column, group != nullptr && group->sort.descending)) refresh_proxy_list_column_size();
 }
@@ -528,12 +614,12 @@ void MainWindow::sortCurrentGroup(GroupSortAction action) {
     Configs::ResortLater(group->id);
 }
 
-void MainWindow::stopSortingCurrentGroup() {
+void MainWindow::restoreOriginalOrder() {
     const auto group = Configs::dataManager->groupsRepo->CurrentGroup();
     if (group == nullptr) return;
-    group->SetSort({});
+    group->RestoreOriginalOrder();
     Configs::dataManager->groupsRepo->Save(group);
-    refresh_sort_indicator();
+    refresh_proxy_list({}, true);
 }
 
 void MainWindow::refresh_proxy_list_impl_refresh_data(const QList<int>& ids, bool mayNeedReset) {
@@ -542,7 +628,7 @@ void MainWindow::refresh_proxy_list_impl_refresh_data(const QList<int>& ids, boo
     if (!ids.isEmpty()) {
         for (auto id:ids) profilesTableModel->refreshProfileId(id);
     } else {
-        profilesTableModel->refreshTable(currentGroup->profiles, currentGroup->PinnedCount(), mayNeedReset);
+        profilesTableModel->refreshTable(currentGroup->DisplayedProfiles(), currentGroup->PinnedCount(), mayNeedReset);
     }
 }
 
@@ -560,6 +646,7 @@ void MainWindow::url_test_current() {
         if (!rpcOK || result.results.empty()) return;
 
         auto latency = result.results[0].latency_ms.value();
+        const bool inconclusive = result.results[0].inconclusive.value();
         last_test_time = QDateTime::currentSecsSinceEpoch();
         // Blocking RPC, so it has to resolve here rather than on the UI thread.
         const auto vpnText = latency <= 0 ? Stats::LiveVpnStateText() : QString();
@@ -569,7 +656,8 @@ void MainWindow::url_test_current() {
                 MW_show_log(QString("URL test error: %1").arg(QString::fromStdString(result.results[0].error.value())));
             }
             if (latency <= 0) {
-                ui->label_running->setText(tr("Test Result") + ": " + (vpnText.isEmpty() ? tr("Unavailable") : vpnText));
+                const auto failed = inconclusive ? tr("Unknown") : tr("Unavailable");
+                ui->label_running->setText(tr("Test Result") + ": " + (vpnText.isEmpty() ? failed : vpnText));
             } else if (latency > 0) {
                 ui->label_running->setText(tr("Test Result") + ": " + QString("%1 ms").arg(latency));
             }

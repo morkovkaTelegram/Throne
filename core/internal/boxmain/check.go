@@ -15,7 +15,6 @@ func Check(content []byte) error {
 		return err
 	}
 	pinTailscaleDirectories(options)
-	pinTorPaths(options)
 	dropDebugOptions(options)
 	ctx, cancel := context.WithCancel(ctx)
 	instance, err := box.New(box.Options{

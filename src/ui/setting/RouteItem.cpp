@@ -9,6 +9,7 @@
 #include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/setting/route/RouteEditorCommon.h"
 #include "include/ui/setting/route/RouteQuickLists.h"
+#include "include/ui/setting/route/RouteQuickListsPage.h"
 #include "include/ui/setting/route/RouteRulesPage.h"
 #include "include/ui/utils/ValidationForm.h"
 
@@ -153,14 +154,6 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
     ui->setupUi(this);
 
     chain = std::make_shared<Configs::RouteProfile>(*routeChain);
-    // Not for a remote profile: a seeded rule would be local and outlive every update.
-    if (chain->IsEmpty() && !chain->isRemote) {
-        auto rule = std::make_shared<Configs::RouteRule>();
-        rule->name = tr("DNS queries");
-        rule->protocol = "dns";
-        rule->action = "hijack-dns";
-        chain->Rules << rule;
-    }
     routeItemNameRules(*chain, true);
     QuickLists::EnsureLists(*chain);
 
@@ -171,7 +164,18 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
 
     rulesPage = new RouteRulesPage(chain, ui->rulesTab);
     ui->rulesTabLayout->addWidget(rulesPage);
-    connect(rulesPage, &RouteRulesPage::changed, this, &RouteItem::refreshEndpointSubtitles);
+    quickListsPage = new RouteQuickListsPage(chain, ui->tabWidget);
+    ui->tabWidget->insertTab(0, quickListsPage, tr("Quick lists"));
+    connect(rulesPage, &RouteRulesPage::changed, this, [this] {
+        // A list whose rules were all deleted gets an empty one back.
+        QuickLists::EnsureLists(*chain);
+        quickListsPage->scheduleRefresh();
+        refreshEndpointSubtitles();
+    });
+    connect(quickListsPage, &RouteQuickListsPage::changed, this, [this] {
+        rulesPage->reload();
+        refreshEndpointSubtitles();
+    });
     connect(rulesPage, &RouteRulesPage::openEndpointsRequested, this, [this] { ui->tabWidget->setCurrentWidget(ui->endpointsTab); });
     // Deferred: both come from the page's own handlers, and syncing the endpoints reloads the page.
     connect(rulesPage, &RouteRulesPage::endpointRemovalRequested, this, [this](int profileId) {
@@ -193,7 +197,7 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
         if (ui->tabWidget->isTabVisible(i)) visibleTabs++;
     }
     ui->tabWidget->tabBar()->setVisible(visibleTabs > 1);
-    ui->tabWidget->setCurrentWidget(ui->rulesTab);
+    ui->tabWidget->setCurrentWidget(quickListsPage);
 
     form = new Validation::Form(this);
     form->attachStatus(ui->buttonBox);
@@ -201,6 +205,8 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
     if (chain->isRemote) {
         form->bind(ui->remoteUrlEdit, Validation::Rules::Url({"http", "https"}, Validation::Empty::Required)).label(ui->remoteUrlLabel->text());
     }
+    // First: its flush reloads the Rules tab before that tab lists its issues.
+    form->addIssueSource([this] { return quickListsPage->issues(); }, this);
     form->addIssueSource([this] { return rulesPage->issues(); }, this);
     dnsEditor->bindTo(form);
 
@@ -535,6 +541,7 @@ void RouteItem::refreshEndpointSubtitles() {
 
 void RouteItem::reloadRules() {
     if (rulesPage != nullptr) rulesPage->reload();
+    if (quickListsPage != nullptr) quickListsPage->scheduleRefresh();
 }
 
 QString RouteItem::fingerprint() const {
@@ -602,14 +609,6 @@ void RouteItem::accept() {
     // Endpoints whose profile is gone drop out here, and syncEndpointRules() drops their rules with them.
     const int missingEndpoints = static_cast<int>(endpointRows.size() - listedEndpointIDs().size());
     syncEndpointRules();
-
-    // A remote profile may be saved before its first fetch; only plain profiles must be non-empty.
-    if (!chain->isRemote && chain->IsEmpty()) {
-        QuickLists::EnsureLists(*chain);
-        reloadRules();
-        MessageBoxInfo(tr("Empty routing profile"), tr("No valid rules are in the profile"));
-        return;
-    }
 
     if (missingEndpoints > 0) {
         MessageBoxInfo(tr("Endpoints"),
