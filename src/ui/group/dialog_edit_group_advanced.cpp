@@ -111,7 +111,7 @@ DialogEditGroupAdvanced::DialogEditGroupAdvanced(const Configs::SubscriptionOpti
                             static_cast<QLineEdit *>(ui->hwid_os_version), static_cast<QLineEdit *>(ui->hwid_model)})
         form->bind(edit, [](const QString &text) { return groupAdvancedHeaderValueError(text); });
     form->bind(ui->name_filter, Subscription::NamePatternProblem);
-    form->bind(ui->name_exclude, Subscription::NamePatternProblem);
+    form->bind(ui->name_exclude, Subscription::NameExcludeProblem);
     form->bind(ui->country_filter, Subscription::CountryRulesProblem);
     form->addRule({ui->update_interval}, [this] {
         const int minutes = ui->update_interval->value();

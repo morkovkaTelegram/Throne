@@ -101,7 +101,7 @@ namespace Configs
         // Follow-ups of url_test: ignored while it is off.
         bool remove_unavailable = false;
         bool sort_by_latency = false;
-        // Case-insensitive regexes on the profile name, applied as a fetch is parsed; the exclusion wins.
+        // name_filter: single regex to keep. name_exclude: multi-line flexible exclude (plain, wildcards, re:/regex/, prefixes name:/type:/addr:/any:).
         QString name_filter;
         QString name_exclude;
         // Subscription::FilterProtocols() ids.

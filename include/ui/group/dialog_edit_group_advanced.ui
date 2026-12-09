@@ -216,17 +216,20 @@
           <item row="1" column="0">
            <widget class="QLabel" name="name_exclude_l">
             <property name="toolTip">
-             <string>Remove profiles whose name matches this regex (any case).</string>
+             <string>One pattern per line or | -separated. Matching profiles are not imported. Plain text, wildcards (* ?), re:regex or /regex/i; prefixes name: type: addr: any:. # comments. Flag emoji work as plain text.</string>
             </property>
             <property name="text">
-             <string>Remove matching</string>
+             <string>Server Filter</string>
             </property>
            </widget>
           </item>
           <item row="1" column="1">
            <widget class="MyLineEdit" name="name_exclude">
             <property name="placeholderText">
-             <string>e.g. expire|traffic</string>
+             <string>FAST|*VIP*|re:^US-|type:vmess</string>
+            </property>
+            <property name="toolTip">
+             <string>One pattern per line or | -separated. Matching profiles are not imported. Plain text, wildcards (* ?), re:regex or /regex/i; prefixes name: type: addr: any:. # comments. Flag emoji work as plain text.</string>
             </property>
            </widget>
           </item>
